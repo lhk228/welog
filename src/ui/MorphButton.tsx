@@ -1,6 +1,7 @@
 // 상태가 바뀌는 버튼 — 누르면 같은 자리에서 '도는 표시 → 체크'로 바뀌었다가 원래 글자로 돌아온다.
 // 일은 누르는 순간 바로 하고(action), 바뀌는 모양은 결과를 알아보게 하는 짧은 표시다. action 이 false 를 내면 바뀌지 않는다.
 import { useEffect, useRef, useState } from 'react'
+import { Check } from './Icons'
 
 type Phase = 'idle' | 'busy' | 'done'
 
@@ -11,9 +12,11 @@ interface Props {
   className?: string
   disabled?: boolean
   busyMs?: number
+  /** 이미 끝난 상태(제출함 등) — 못 누르게 두되 체크와 함께 완료로 보인다 */
+  finished?: boolean
 }
 
-export function MorphButton({ label, doneLabel, action, className = 'btn btn-sub', disabled, busyMs = 450 }: Props) {
+export function MorphButton({ label, doneLabel, action, className = 'btn btn-sub', disabled, busyMs = 450, finished }: Props) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [width, setWidth] = useState<number | undefined>()
   const ref = useRef<HTMLButtonElement>(null)
@@ -32,6 +35,15 @@ export function MorphButton({ label, doneLabel, action, className = 'btn btn-sub
         setPhase('idle')
         setWidth(undefined)
       }, busyMs + 1200),
+    )
+  }
+
+  if (finished && phase === 'idle') {
+    return (
+      <button ref={ref} className={`${className} is-done`} disabled aria-live="polite">
+        <Check />
+        {label}
+      </button>
     )
   }
 

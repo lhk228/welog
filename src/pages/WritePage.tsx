@@ -269,7 +269,6 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
   )
 
   const status = !report ? { label: '아직 안 썼어요', cls: 'chip' } : report.status === 'draft' ? { label: '작성 중', cls: 'chip chip-note' } : { label: late ? '지각 제출' : '제출함', cls: late ? 'chip chip-bad' : 'chip chip-ok' }
-  const pristine = blocks.length === 1 && isBlank(blocks[0]) && !blocks[0].projectId
   const editedAfterSubmit = report?.status === 'draft' && !!report.submittedAt
 
   return (
@@ -307,7 +306,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
           <>
             {editedAfterSubmit && <p className="notice notice-warn">제출한 뒤 내용을 고쳤어요. 다시 제출해야 취합에 들어가요</p>}
             <div className="toolbar">
-              <button className={pristine && lastReport ? 'btn btn-main' : 'btn btn-sub'} disabled={!lastReport || !lastPlanCount} onClick={loadLastWeek}>
+              <button className="btn btn-sub" disabled={!lastReport || !lastPlanCount} onClick={loadLastWeek}>
                 지난주 계획 불러오기
               </button>
               <span className="hint">{!lastReport || !lastPlanCount ? '지난주 보고가 없어요' : `지난주 차주 계획 ${lastPlanCount}줄을 금주 실적으로 가져와요`}</span>
@@ -318,7 +317,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
         {showDup && dupIds.length > 0 && (
           <div className="notice notice-warn row">
             <span>{dupIds.map((id) => `'${projectLabel(db, id)}'`).join(', ')}이 두 번 있어요</span>
-            <button className="btn btn-main btn-sm" onClick={mergeDuplicates}>
+            <button className="btn btn-sub btn-sm" onClick={mergeDuplicates}>
               한 묶음으로 합치기
             </button>
           </div>
@@ -395,6 +394,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
               label={report?.status === 'submitted' && !dirty ? '제출함' : report?.submittedAt ? '다시 제출' : '제출'}
               doneLabel="제출함"
               disabled={report?.status === 'submitted' && !dirty}
+              finished={report?.status === 'submitted' && !dirty}
               action={submit}
             />
           </div>

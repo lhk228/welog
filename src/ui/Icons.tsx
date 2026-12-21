@@ -13,6 +13,12 @@ export const ChevronLeft = ({ className = 'ic' }: { className?: string }) => (
   </svg>
 )
 
+export const Check = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <path d="M5 12.5 10 17.5 19 7" />
+  </svg>
+)
+
 export const Close = ({ className = 'ic' }: { className?: string }) => (
   <svg className={className} {...base}>
     <path d="M6 6l12 12M18 6 6 18" />

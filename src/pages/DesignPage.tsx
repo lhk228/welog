@@ -96,28 +96,45 @@ export default function DesignPage() {
         </div>
       </Row>
 
-      <Row title="버튼" desc="네 가지만 써요. 못 누를 땐 색을 빼고 흐리게">
-        <div className="ds-grid">
-          <span className="hint">메인</span>
-          <button className="btn btn-main">제출</button>
-          <button className="btn btn-main" disabled>
-            제출함
-          </button>
-          <span className="hint">서브</span>
-          <button className="btn btn-sub">임시 저장</button>
-          <button className="btn btn-sub" disabled>
-            임시 저장
-          </button>
-          <span className="hint">서브2</span>
-          <button className="btn btn-sub2">엑셀 형식으로 복사</button>
-          <button className="btn btn-sub2" disabled>
-            엑셀 형식으로 복사
-          </button>
-          <span className="hint">위험</span>
-          <button className="btn btn-danger">삭제</button>
-          <button className="btn btn-danger" disabled>
-            삭제
-          </button>
+      <Row title="버튼" desc="네 단계만 사용해요. 모든 버튼은 면이나 테두리가 있고, 메인은 화면마다 하나">
+        <div className="ds-stack">
+          <div className="ds-grid">
+            <span className="hint">메인</span>
+            <button className="btn btn-main">제출</button>
+            <button className="btn btn-main" disabled>
+              제출
+            </button>
+            <span className="faint small">화면의 핵심 행동 하나</span>
+            <span className="hint">서브</span>
+            <button className="btn btn-sub">임시 저장</button>
+            <button className="btn btn-sub" disabled>
+              임시 저장
+            </button>
+            <span className="faint small">흰 바탕에 또렷한 테두리, 메인 옆 보조</span>
+            <span className="hint">서브2</span>
+            <button className="btn btn-sub2">엑셀 형식으로 복사</button>
+            <button className="btn btn-sub2" disabled>
+              엑셀 형식으로 복사
+            </button>
+            <span className="faint small">옅은 면, 미리보기·복사·취소 같은 가벼운 행동</span>
+            <span className="hint">위험</span>
+            <button className="btn btn-danger">삭제</button>
+            <button className="btn btn-danger" disabled>
+              삭제
+            </button>
+            <span className="faint small">삭제·종료</span>
+            <span className="hint">완료</span>
+            <MorphButton className="btn btn-main" label="제출함" doneLabel="제출함" finished action={() => undefined} />
+            <span />
+            <span className="faint small">이미 끝난 상태는 체크와 함께, 회색으로 죽이지 않아요</span>
+          </div>
+          <div className="row ds-btn-line">
+            <span className="hint">한 줄에 있을 때</span>
+            <button className="btn btn-sub2">미리보기</button>
+            <button className="btn btn-sub2">엑셀 형식으로 복사</button>
+            <button className="btn btn-sub">임시 저장</button>
+            <button className="btn btn-main">제출</button>
+          </div>
         </div>
       </Row>
 

@@ -168,7 +168,7 @@ function RollupBody({ orgId, weekId, head }: { orgId: string; weekId: string; he
         <div className="notice notice-warn row">
           <span>취합본을 저장한 뒤 원본 보고가 바뀌었어요</span>
           <button
-            className="btn btn-main btn-sm"
+            className="btn btn-sub btn-sm"
             onClick={() => {
               setEdited(null)
               toast('바뀐 원본으로 다시 불러왔어요. 저장해야 취합본에 남아요')
