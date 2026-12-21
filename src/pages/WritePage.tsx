@@ -360,6 +360,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
 
       </section>
 
+      </div>
       {!readOnly && (
         <footer className="action-bar">
           <span className="meta">{dirty ? '저장하는 중…' : savedAt ? `${timeText(savedAt)}에 저장했어요` : '쓰는 내용은 자동으로 저장돼요'}</span>
@@ -399,10 +400,23 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
           </div>
         </footer>
       )}
-      </div>
 
       {preview && (
-        <Modal title="보고 미리보기" wide origin={preview || null} onClose={() => setPreview(false)}>
+        <Modal title="보고 미리보기" wide origin={preview || null} onClose={() => setPreview(false)}
+          footer={
+            <>
+              <button
+                className="btn btn-main"
+                onClick={async () => toast((await copyText(previewText(blocks, (id) => projectLabel(db, id)))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요')}
+              >
+                엑셀 형식으로 복사
+              </button>
+              <button className="btn btn-sub2" onClick={() => setPreview(false)}>
+                닫기
+              </button>
+            </>
+          }
+        >
           <div className="preview">
             <div className="preview-order">
               <p className="col-label">과제 순서{readOnly ? '' : ' · 끌어다 놓아 바꿔요'}</p>
@@ -424,17 +438,6 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
               <p className="col-label">주간보고 미리보기 · 복사하면 엑셀 칸에서 깨지지 않는 글자로 바뀌어요</p>
               <PreviewDoc blocks={blocks} />
             </div>
-          </div>
-          <div className="row end">
-            <button
-              className="btn btn-main"
-              onClick={async () => toast((await copyText(previewText(blocks, (id) => projectLabel(db, id)))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요')}
-            >
-              엑셀 형식으로 복사
-            </button>
-            <button className="btn btn-sub2" onClick={() => setPreview(false)}>
-              닫기
-            </button>
           </div>
         </Modal>
       )}

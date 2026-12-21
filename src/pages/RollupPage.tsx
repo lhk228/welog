@@ -276,7 +276,16 @@ function RollupBody({ orgId, weekId, head }: { orgId: string; weekId: string; he
       </div>
 
       {preview && (
-        <Modal title="취합 미리보기" wide origin={preview || null} onClose={() => setPreview(false)}>
+        <Modal title="취합 미리보기" wide origin={preview || null} onClose={() => setPreview(false)}
+          footer={
+            <>
+              <MorphButton label="저장" doneLabel="저장함" action={save} />
+              <button className="btn btn-main" onClick={copy}>
+                텍스트 복사
+              </button>
+            </>
+          }
+        >
           <div className="preview">
             <div className="preview-order">
               <p className="col-label">과제 순서 · 끌어다 놓아 바꿔요</p>
@@ -300,12 +309,6 @@ function RollupBody({ orgId, weekId, head }: { orgId: string; weekId: string; he
               <p className="col-label">보고용 텍스트</p>
               <pre className="out">{text}</pre>
             </div>
-          </div>
-          <div className="row end">
-            <MorphButton label="저장" doneLabel="저장함" action={save} />
-            <button className="btn btn-main" onClick={copy}>
-              텍스트 복사
-            </button>
           </div>
         </Modal>
       )}

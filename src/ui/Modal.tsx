@@ -1,5 +1,6 @@
 // 창. 누른 버튼 자리에서 그대로 커져 열리고(같은 요소가 이어지는 전환), 닫을 때는 그 자리로 줄어들며 돌아간다.
 // 누른 자리를 모르면 가운데서 살짝 튀며(용수철) 커진다. 바깥 누르기·Esc·닫기 버튼으로 닫는다.
+// 머리와 아래 버튼 줄(footer)은 제자리에 두고 본문만 스크롤한다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Close } from './Icons'
@@ -17,7 +18,7 @@ export const originOf = (el: Element | null): Origin => {
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function Modal({ title, onClose, children, wide, origin = null }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; origin?: Origin }) {
+export function Modal({ title, onClose, children, footer, wide, origin = null }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; origin?: Origin }) {
   const [shown, setShown] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
@@ -92,6 +93,7 @@ export function Modal({ title, onClose, children, wide, origin = null }: { title
           </button>
         </div>
         <div className="dialog-body">{children}</div>
+        {footer && <div className="dialog-foot">{footer}</div>}
       </div>
     </div>,
     document.body,

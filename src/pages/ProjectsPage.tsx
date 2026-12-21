@@ -147,7 +147,20 @@ function ProjectDialog({ draft, onClose, onSave }: { draft: Draft; onClose: () =
   }
 
   return (
-    <Modal title={d.id ? '프로젝트 수정' : '프로젝트 추가'} onClose={onClose}>
+    <Modal
+      title={d.id ? '프로젝트 수정' : '프로젝트 추가'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-sub2" onClick={onClose}>
+            취소
+          </button>
+          <button className="btn btn-main" onClick={submit}>
+            {d.id ? '저장' : '추가'}
+          </button>
+        </>
+      }
+    >
         <label className="field">
           <span className="field-label">발주처</span>
           <input className="input" autoFocus value={d.client} placeholder="예: 한빛물류공사 (사내 과제는 '사내')" onChange={(e) => setD({ ...d, client: e.target.value })} />
@@ -181,14 +194,6 @@ function ProjectDialog({ draft, onClose, onSave }: { draft: Draft; onClose: () =
           </label>
         </div>
         {error && <p className="field-error">{error}</p>}
-        <div className="row end">
-          <button className="btn btn-sub2" onClick={onClose}>
-            취소
-          </button>
-          <button className="btn btn-main" onClick={submit}>
-            {d.id ? '저장' : '추가'}
-          </button>
-        </div>
     </Modal>
   )
 }
