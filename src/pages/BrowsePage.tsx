@@ -176,7 +176,7 @@ function NoResult({ onReset }: { onReset: () => void }) {
       title="이 조건에 맞는 보고가 없어요"
       desc="다른 달을 고르거나 키워드를 지워 보세요"
       action={
-        <button className="btn btn-main" onClick={onReset}>
+        <button className="btn btn-sub" onClick={onReset}>
           필터 초기화
         </button>
       }

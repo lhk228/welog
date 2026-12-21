@@ -1,7 +1,7 @@
 // 끌어다 놓아 순서를 바꾸는 목록. 손잡이를 잡고 위아래로 끌면 지나가는 자리마다 순서가 바뀌고,
 // 나머지 줄은 새 자리로 부드럽게 미끄러진다(FLIP). 키보드는 손잡이에서 ↑↓.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { scrollParent } from '../smoothScroll'
+import { scrollParent } from '../scroll'
 
 interface Props {
   ids: string[]
