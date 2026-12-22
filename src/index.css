@@ -35,6 +35,13 @@ html[data-font='pretendard'] { --font-base: 'Pretendard Web', 'Pretendard Variab
   --tint: color-mix(in srgb, var(--navy) 5%, var(--paper));
   --tint-2: color-mix(in srgb, var(--navy) 9%, var(--paper));
   --main-hover: color-mix(in srgb, var(--main) 84%, var(--navy));
+  --navy-hover: color-mix(in srgb, var(--navy) 86%, var(--paper));
+  /* 민트(서브 색) — 옅은 면 위 글자는 남색을 섞어 읽힘을 맞춘다 */
+  --mint-tint: color-mix(in srgb, var(--main) 14%, var(--paper));
+  --mint-ink: color-mix(in srgb, var(--main) 72%, var(--navy));
+  /* 비활성 전용 회색 */
+  --gray-bg: #e7e9ec;
+  --gray-ink: #9aa0a8;
   --danger-tint: color-mix(in srgb, var(--danger) 9%, var(--paper));
   --focus: 0 0 0 3px color-mix(in srgb, var(--navy) 16%, transparent);
   --shadow: 0 1px 2px color-mix(in srgb, var(--navy) 6%, transparent), 0 8px 24px -16px color-mix(in srgb, var(--navy) 30%, transparent);
@@ -125,28 +132,31 @@ h1, h2, p { margin: 0; }
 /* 흰 면 — 박스 속 박스 대신 구분선으로 나눈다 */
 .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px; }
 
-/* ---- 버튼: 메인·서브·서브2·위험 네 가지 ---- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: var(--radius); padding: 8px 14px; cursor: pointer; font-weight: 600; white-space: nowrap; transition: background-color var(--t) var(--ease-out), border-color var(--t) var(--ease-out), color var(--t) var(--ease-out), filter var(--t) var(--ease-out), opacity var(--t) var(--ease-out), transform 320ms var(--spring); }
+/* ---- 버튼: 메인·서브·서브2·위험 + 비활성 ----
+   메인=남색 채움(화면당 하나) · 서브=민트 옅은 면 · 서브2=흰 바탕+남색 테두리 · 위험=빨강 테두리.
+   회색은 못 누르는 버튼에만 쓴다. 글자만 떠 있는 단추는 쓰지 않는다 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: var(--radius); padding: 8px 14px; cursor: pointer; font-weight: 600; white-space: nowrap; transition: background-color var(--t) var(--ease-out), border-color var(--t) var(--ease-out), color var(--t) var(--ease-out), opacity var(--t) var(--ease-out), transform 320ms var(--spring); }
 .btn:focus-visible { outline: none; box-shadow: var(--focus); }
 /* 누를 때 살짝 줄었다가(0.1초) 놓으면 용수철로 돌아온다 */
 .btn:active:not(:disabled) { transform: scale(0.96); transition: transform 100ms var(--ease-out); }
-.btn-main { background: var(--main); color: var(--paper); }
-.btn-sub { background: var(--paper); color: var(--ink); border-color: var(--line-strong); }
-/* 서브2 — 옅은 남색 면. 테두리는 없어도 면으로 버튼임을 보인다 (글자만 떠 있는 단추는 쓰지 않는다) */
-.btn-sub2 { background: var(--tint-2); color: var(--ink); }
-/* 끝난 상태(제출함 등) — 못 누르지만 회색으로 죽이지 않고 메인 색 옅은 면 + 체크로 완료를 보인다 */
-.btn.is-done, .btn.is-done:disabled { filter: none; opacity: 1; cursor: default; background: color-mix(in srgb, var(--main) 12%, var(--paper)); color: var(--main); border-color: transparent; }
+.btn-main { background: var(--navy); color: var(--paper); }
+.btn-sub { background: var(--mint-tint); color: var(--mint-ink); }
+.btn-sub2 { background: var(--paper); color: var(--ink); border-color: color-mix(in srgb, var(--navy) 45%, var(--paper)); }
+/* 아이콘만 있는 서브2(주차 화살표·창 닫기)는 테두리를 한 단계 옅게 */
+.btn-sub2.btn-icon { border-color: var(--line-strong); }
+.btn-danger { background: var(--paper); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--paper)); }
+/* 끝난 상태(제출함 등) — 못 누르지만 회색으로 죽이지 않고 민트 테두리 + 체크로 완료를 보인다 */
+.btn.is-done, .btn.is-done:disabled { opacity: 1; cursor: default; background: var(--paper); color: var(--mint-ink); border-color: color-mix(in srgb, var(--main) 55%, var(--paper)); }
 .btn.is-done .ic { width: 14px; height: 14px; }
-.btn-danger { background: var(--paper); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 32%, transparent); }
 @media (hover: hover) and (pointer: fine) {
-  .btn-main:hover:not(:disabled) { background: var(--main-hover); }
-  .btn-sub:hover:not(:disabled) { border-color: var(--navy); background: var(--tint); }
-  .btn-sub2:hover:not(:disabled) { background: color-mix(in srgb, var(--navy) 15%, var(--paper)); }
+  .btn-main:hover:not(:disabled) { background: var(--navy-hover); }
+  .btn-sub:hover:not(:disabled) { background: color-mix(in srgb, var(--main) 22%, var(--paper)); }
+  .btn-sub2:hover:not(:disabled) { border-color: var(--navy); background: var(--tint); }
   .btn-danger:hover:not(:disabled) { background: var(--danger-tint); border-color: var(--danger); }
   .nav-item:hover { background: var(--tint); color: var(--ink); }
 }
-/* 비활성·선택 불가 — 색을 빼고 흐리게 */
-.btn:disabled { filter: grayscale(1); opacity: 0.42; cursor: not-allowed; }
+/* 비활성 — 회색 면·회색 글자. 회색은 여기에만 */
+.btn:disabled:not(.is-done) { background: var(--gray-bg); color: var(--gray-ink); border-color: transparent; cursor: not-allowed; }
 .btn-sm { padding: 5px 10px; font-size: 13px; }
 .btn-lg { padding: 12px 18px; font-size: 15px; }
 .btn-icon { width: 30px; height: 30px; padding: 0; }
@@ -362,6 +372,7 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 .toast-bad { background: var(--danger); }
 .toast.leaving { opacity: 0; transform: translateY(8px); }
 
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); filter: blur(2px); } to { opacity: 1; transform: none; filter: blur(0); } }
 
@@ -397,6 +408,8 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 .le-line[data-level='2'] .le-bullet { border-radius: 0; width: 4px; height: 4px; margin-top: calc(0.8em - 1.5px); background: transparent; box-shadow: inset 0 0 0 1px var(--navy); }
 .le-input { flex: 1; min-width: 0; border: 0; padding: 0; margin: 0; background: transparent; resize: none; overflow: hidden; font-size: 13px; line-height: 1.6; color: var(--ink); outline: none; }
 .le-input::placeholder { color: var(--faint); }
+/* 전체 선택 중 — 목록을 한 칸짜리 글로 잠깐 보여 준다 */
+.le-whole { display: block; width: 100%; white-space: pre-wrap; font-family: inherit; }
 
 /* 미리보기 — 작성 칸과 같은 목록 모양 */
 .preview-doc { padding: 14px 16px; background: var(--tint); border-radius: var(--radius); font-size: 13px; line-height: 1.6; display: flex; flex-direction: column; gap: 12px; }
@@ -430,7 +443,8 @@ pre.ai-text { white-space: pre-wrap; max-height: none; font-family: inherit; fon
 .sort-item.card .sort-handle { margin-top: 2px; }
 .sort-item.card .sort-body { flex: 1; min-width: 0; font-size: inherit; font-weight: 400; }
 .sort-item.card.lifted { border-color: var(--navy); box-shadow: var(--shadow-float); }
-.sort-item.card.leaving { opacity: 0; transform: scale(0.97); pointer-events: none; }
+/* 삭제 — 흐려지며 높이·여백이 접혀, 아래 카드가 그 자리로 올라온다 (높이는 지울 때 지금 값으로 고정해 둔다) */
+.sort-item.card.leaving { opacity: 0; height: 0 !important; padding-top: 0; padding-bottom: 0; margin-top: -12px; border-width: 0; overflow: hidden; pointer-events: none; transition: opacity 200ms var(--ease-in), height 280ms var(--ease-out), padding 280ms var(--ease-out), margin 280ms var(--ease-out), border-width 280ms var(--ease-out); }
 .sort-item.card.block-error { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger), var(--shadow); }
 .sort-item.card.block-dup { border-color: color-mix(in srgb, var(--danger) 55%, var(--paper)); }
 .card-delete { margin-left: auto; }
@@ -530,3 +544,13 @@ span.sort-handle { display: grid; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--navy); }
 ::-webkit-scrollbar-corner { background: transparent; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--faint) transparent; } }
+
+/* 주차 전환 — 다음 주는 오른쪽에서, 지난주는 왼쪽에서 본문이 살짝 미끄러져 들어온다 */
+.week-swap[data-dir='next'] > * { animation: week-in-next 340ms var(--ease-out) both; }
+.week-swap[data-dir='prev'] > * { animation: week-in-prev 340ms var(--ease-out) both; }
+@keyframes week-in-next { from { opacity: 0; transform: translateX(24px); filter: blur(2px); } }
+@keyframes week-in-prev { from { opacity: 0; transform: translateX(-24px); filter: blur(2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .week-swap[data-dir] > * { animation: fade-in 200ms ease-out both; }
+  .sort-item.card.leaving { transition: opacity 200ms ease-out; }
+}

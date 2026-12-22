@@ -96,7 +96,7 @@ export default function DesignPage() {
         </div>
       </Row>
 
-      <Row title="버튼" desc="네 단계만 사용해요. 모든 버튼은 면이나 테두리가 있고, 메인은 화면마다 하나">
+      <Row title="버튼" desc="네 단계만 사용해요. 메인은 화면마다 하나, 회색은 못 누를 때만">
         <div className="ds-stack">
           <div className="ds-grid">
             <span className="hint">메인</span>
@@ -104,19 +104,19 @@ export default function DesignPage() {
             <button className="btn btn-main" disabled>
               제출
             </button>
-            <span className="faint small">화면의 핵심 행동 하나</span>
+            <span className="faint small">남색 채움, 화면의 핵심 행동 하나</span>
             <span className="hint">서브</span>
             <button className="btn btn-sub">임시 저장</button>
             <button className="btn btn-sub" disabled>
               임시 저장
             </button>
-            <span className="faint small">흰 바탕에 또렷한 테두리, 메인 옆 보조</span>
+            <span className="faint small">민트 옅은 면, 메인 옆 보조</span>
             <span className="hint">서브2</span>
             <button className="btn btn-sub2">엑셀 형식으로 복사</button>
             <button className="btn btn-sub2" disabled>
               엑셀 형식으로 복사
             </button>
-            <span className="faint small">옅은 면, 미리보기·복사·취소 같은 가벼운 행동</span>
+            <span className="faint small">흰 바탕에 남색 테두리, 미리보기·복사·취소 같은 가벼운 행동</span>
             <span className="hint">위험</span>
             <button className="btn btn-danger">삭제</button>
             <button className="btn btn-danger" disabled>
@@ -126,7 +126,7 @@ export default function DesignPage() {
             <span className="hint">완료</span>
             <MorphButton className="btn btn-main" label="제출함" doneLabel="제출함" finished action={() => undefined} />
             <span />
-            <span className="faint small">이미 끝난 상태는 체크와 함께, 회색으로 죽이지 않아요</span>
+            <span className="faint small">이미 끝난 상태는 체크와 민트 테두리로, 회색으로 죽이지 않아요</span>
           </div>
           <div className="row ds-btn-line">
             <span className="hint">한 줄에 있을 때</span>

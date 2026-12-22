@@ -1,7 +1,9 @@
 // 목록을 쓰는 입력 칸. 줄마다 한 칸이고, 마크다운처럼 쓴다.
 // 줄 맨 앞 '- ' → 목록 항목 · 엔터 → 같은 깊이 새 항목(빈 항목에서 엔터는 목록 끝내기)
 // 탭 → 한 단계 안쪽 · 시프트+탭 → 한 단계 바깥 · 줄 맨 앞 백스페이스 → 한 단계 바깥, 목록이 아니면 윗줄과 합치기
-import { useLayoutEffect, useRef } from 'react'
+// ⌘A(Ctrl+A) → 칸 전체 선택. 줄마다 칸이 나뉘어 있어 잠깐 한 칸짜리 글('- 항목' 꼴)로 바꿔 모두 고른다.
+//   복사·잘라내기·삭제·붙여넣기·입력은 브라우저 기본대로 하고, 선택이 풀리거나 칸을 벗어나면 다시 목록으로 읽어 들인다
+import { useLayoutEffect, useRef, useState } from 'react'
 import { MAX_LEVEL, parseText, serialize, type Line } from '../listText'
 import { withArrows } from '../arrows'
 
@@ -18,9 +20,19 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
   const lines = parseText(value)
   const box = useRef<HTMLDivElement>(null)
   const focusReq = useRef<{ index: number; caret: number } | null>(null)
+  // 전체 선택 중 — 목록 전체를 한 칸짜리 글로 들고 있다
+  const [whole, setWhole] = useState<string | null>(null)
+  const wholeRef = useRef<HTMLTextAreaElement>(null)
+  const composing = useRef(false)
 
   // 줄 높이를 글에 맞추고, 구조가 바뀐 뒤 고른 줄로 커서를 옮긴다
   useLayoutEffect(() => {
+    const w = wholeRef.current
+    if (w) {
+      w.style.height = '0px'
+      w.style.height = `${w.scrollHeight}px`
+      return
+    }
     const areas = box.current?.querySelectorAll<HTMLTextAreaElement>('textarea') ?? []
     areas.forEach((a) => {
       a.style.height = '0px'
@@ -63,10 +75,46 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
     commit(setLine(i, { text }), text !== raw ? { index: i, caret } : undefined)
   }
 
+  /** 전체 선택 시작 — 한 칸짜리 글로 바꾸고 모두 고른다 */
+  const selectAll = () => {
+    const text = serialize(lines)
+    setWhole(text)
+    requestAnimationFrame(() => {
+      const w = wholeRef.current
+      if (!w) return
+      w.focus()
+      w.setSelectionRange(0, text.length)
+    })
+  }
+
+  /** 전체 선택 끝 — 글을 다시 목록으로 읽고, 커서가 있던 줄·자리로 돌아간다 */
+  const endWhole = (focus: boolean) => {
+    const w = wholeRef.current
+    if (whole === null || !w) return
+    const text = w.value
+    const next = parseText(text)
+    setWhole(null)
+    let target: { index: number; caret: number } | undefined
+    if (focus) {
+      const before = text.slice(0, w.selectionStart)
+      const index = Math.min(next.length - 1, before.split('\n').length - 1)
+      const rawLine = before.slice(before.lastIndexOf('\n') + 1)
+      const prefix = rawLine.match(/^\s*[-*]\s/)?.[0].length ?? 0
+      target = { index, caret: Math.max(0, Math.min(next[index]?.text.length ?? 0, rawLine.length - prefix)) }
+    }
+    commit(next, target)
+  }
+
   const onKeyDown = (i: number, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return
     const l = lines[i]
     const a = e.currentTarget
+
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a' && lines.length > 1) {
+      e.preventDefault()
+      selectAll()
+      return
+    }
     const atStart = a.selectionStart === 0 && a.selectionEnd === 0
 
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -145,7 +193,37 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
         }
       }}
     >
-      {lines.map((l, i) => (
+      {whole !== null ? (
+        <textarea
+          ref={wholeRef}
+          className="le-input le-whole"
+          value={whole}
+          aria-label={`${ariaLabel ?? ''} 전체`}
+          spellCheck={false}
+          onChange={(e) => {
+            setWhole(e.target.value)
+            // 고른 글을 지우거나 바꿨으면(한글 조합 중이 아닐 때) 바로 목록으로 돌아간다
+            if (!composing.current && !(e.nativeEvent as InputEvent).isComposing) requestAnimationFrame(() => endWhole(true))
+          }}
+          onCompositionStart={() => (composing.current = true)}
+          onCompositionEnd={() => {
+            composing.current = false
+            requestAnimationFrame(() => endWhole(true))
+          }}
+          onSelect={(e) => {
+            // 화살표·클릭으로 선택이 풀리면 목록으로
+            const t = e.currentTarget
+            if (!composing.current && t.selectionStart === t.selectionEnd) endWhole(true)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              endWhole(true)
+            }
+          }}
+          onBlur={() => endWhole(false)}
+        />
+      ) : lines.map((l, i) => (
         <div key={i} className="le-line" data-level={l.level}>
           {l.level >= 0 && <span className="le-bullet" aria-hidden />}
           <textarea

@@ -30,7 +30,7 @@ export default function LoginPage({ onLogin }: { onLogin: (userId: string) => vo
                 const team = teamOf(db, u.id)
                 return (
                   <li key={u.id}>
-                    <button className="btn btn-sub account" onClick={() => onLogin(u.id)}>
+                    <button className="btn btn-sub2 account" onClick={() => onLogin(u.id)}>
                       <span className="account-avatar" aria-hidden>
                         {u.name.slice(0, 1)}
                       </span>

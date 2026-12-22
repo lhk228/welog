@@ -49,11 +49,18 @@ export default function WritePage() {
   const { params, setParams } = useRoute()
   const thisWeek = currentWeekId()
   const weekId = params.get('week') ?? thisWeek
+  // 주차를 옮긴 방향 — 다음 주면 오른쪽에서, 지난주면 왼쪽에서 본문이 들어온다 (처음 열 때는 방향 없음)
+  const last = useRef(weekId)
+  const dir = useRef<'next' | 'prev' | undefined>(undefined)
+  if (last.current !== weekId) {
+    dir.current = weekId > last.current ? 'next' : 'prev'
+    last.current = weekId
+  }
   // 주차가 바뀌면 입력 상태를 새로 시작한다
-  return <WriteForm key={weekId} weekId={weekId} thisWeek={thisWeek} onWeek={(w) => setParams({ week: w === thisWeek ? undefined : w })} />
+  return <WriteForm key={weekId} weekId={weekId} thisWeek={thisWeek} dir={dir.current} onWeek={(w) => setParams({ week: w === thisWeek ? undefined : w })} />
 }
 
-function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: string; onWeek: (w: string) => void }) {
+function WriteForm({ weekId, thisWeek, dir, onWeek }: { weekId: string; thisWeek: string; dir?: 'next' | 'prev'; onWeek: (w: string) => void }) {
   const { db, me, update } = useStore()
   const toast = useToast()
   const report = reportOf(db, me.id, weekId)
@@ -149,9 +156,12 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
     setDirty(true)
   }
 
-  // 삭제 — 카드가 흐려지며 작아진 뒤 빠지고, 남은 카드는 빈자리로 미끄러져 올라온다
+  // 삭제 — 카드가 흐려지며 높이가 접히고, 아래 카드·단추가 그만큼 부드럽게 올라온다
   function remove(key: string) {
-    setLeaving((s) => new Set(s).add(key))
+    // 접히는 높이를 지금 높이에서 시작하게 고정해 둔다
+    const el = document.querySelector<HTMLElement>(`[data-sort-id="${key}"]`)
+    if (el) el.style.height = `${el.offsetHeight}px`
+    requestAnimationFrame(() => setLeaving((s) => new Set(s).add(key)))
     window.setTimeout(() => {
       setBlocks((l) => (l.length === 1 ? [emptyBlock()] : l.filter((b) => b.key !== key)))
       setLeaving((s) => {
@@ -160,7 +170,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
         return n
       })
       setDirty(true)
-    }, 240)
+    }, 300)
   }
 
   function reorderBlocks(keys: string[]) {
@@ -298,7 +308,7 @@ function WriteForm({ weekId, thisWeek, onWeek }: { weekId: string; thisWeek: str
       </header>
       </div>
 
-      <div className="page-body">
+      <div className="page-body week-swap" data-dir={dir}>
       <section className="sheet sheet-bare">
         {readOnly ? (
           <p className="notice">마감이 지난 주차라 읽기만 할 수 있어요</p>

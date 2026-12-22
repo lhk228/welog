@@ -37,6 +37,7 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     const el = box.current
     if (!el) return
     const items = [...el.querySelectorAll<HTMLElement>('[data-sort-id]')]
+    const firstPaint = rects.current.size === 0
     for (const it of items) {
       const sid = it.dataset.sortId!
       if (sid === drag.current?.sid || it.dataset.settling) continue
@@ -50,6 +51,8 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
           it.style.transform = ''
         })
       }
+      // 새로 생긴 줄 — 높이 0에서 펼쳐지며 나타나고, 아래 내용은 그만큼 부드럽게 밀려 내려간다 (처음 그릴 때는 제외)
+      if (prev === undefined && !firstPaint && !it.dataset.grown) grow(it)
       rects.current.set(sid, now)
     }
     follow()
@@ -63,6 +66,25 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     sc?.addEventListener('scroll', on, { passive: true })
     return () => sc?.removeEventListener('scroll', on)
   }, [dragging])
+
+  const grow = (it: HTMLElement) => {
+    it.dataset.grown = '1'
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      it.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+      return
+    }
+    const h = it.offsetHeight
+    const gap = parseFloat(getComputedStyle(it.parentElement!).rowGap) || 0
+    it.animate(
+      [
+        { height: '0px', marginTop: `${-gap}px`, paddingTop: '0px', paddingBottom: '0px', opacity: 0, overflow: 'hidden' },
+        { height: `${h}px`, marginTop: '0px', opacity: 1, overflow: 'hidden', offset: 0.7 },
+        { height: `${h}px`, marginTop: '0px', opacity: 1, overflow: 'hidden' },
+      ],
+      { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
+  }
 
   const moveTo = (from: number, to: number) => {
     if (to < 0 || to >= ids.length || from === to) return
