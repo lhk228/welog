@@ -281,6 +281,8 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 .tl-item:first-child { border-top: 0; padding-top: 4px; }
 .tl-week { font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .tl-week .push { margin-left: auto; }
+/* 달을 고른 화면이라 주차 옆 날짜만 옅고 작게 */
+.tl-range { font-size: 13px; font-weight: 500; color: var(--faint); margin-left: -4px; }
 .report-body { display: flex; flex-direction: column; gap: 14px; }
 .proj-name { font-weight: 600; margin-bottom: 6px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

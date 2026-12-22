@@ -9,7 +9,7 @@ import { Empty, Fold, ReportBody, matchesAll } from '../components'
 import { Select } from '../ui/Select'
 import { Segmented } from '../ui/Segmented'
 import { RollingNumber } from '../ui/RollingNumber'
-import { currentWeekId, monthLabel, monthOf, recentMonths, weekLabel, weeksOfMonth } from '../week'
+import { currentWeekId, monthLabel, monthOf, recentMonths, weekShort, weeksOfMonth } from '../week'
 
 const MODES = [
   { value: 'person', label: '개인별' },
@@ -76,8 +76,8 @@ export default function BrowsePage() {
         <section className="sheet sheet-filters">
         <div className="filters">
           <label className="filter">
-            <span>달</span>
-            <Select aria-label="달" value={month} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} onChange={(v) => setParams({ month: v })} />
+            <span>월</span>
+            <Select aria-label="월" value={month} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} onChange={(v) => setParams({ month: v })} />
           </label>
           <label className="filter">
             <span>주로 이동</span>
@@ -85,7 +85,10 @@ export default function BrowsePage() {
               aria-label="주로 이동"
               value={jump}
               placeholder={`${weekList.length}개 주 중 고르기`}
-              options={weekList.map((w) => ({ value: w, label: weekLabel(w) }))}
+              options={weekList.map((w) => {
+                const s = weekShort(w)
+                return { value: w, label: `${s.nth} ${s.range}` }
+              })}
               onChange={goWeek}
             />
           </label>
@@ -174,7 +177,7 @@ function NoResult({ onReset }: { onReset: () => void }) {
   return (
     <Empty
       title="이 조건에 맞는 보고가 없어요"
-      desc="다른 달을 고르거나 키워드를 지워 보세요"
+      desc="다른 월을 고르거나 키워드를 지워 보세요"
       action={
         <button className="btn btn-sub" onClick={onReset}>
           필터 초기화
@@ -189,7 +192,8 @@ function WeekBlock({ w, meta, children }: { w: string; meta?: React.ReactNode; c
   return (
     <article className="tl-item" id={`week-${w}`}>
       <h2 className="tl-week">
-        {weekLabel(w)}
+        <span>{weekShort(w).nth}</span>
+        <span className="tl-range">{weekShort(w).range}</span>
         {meta}
       </h2>
       {children}

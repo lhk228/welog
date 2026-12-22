@@ -56,6 +56,13 @@ export function weekLabel(weekId: string, withRange = true) {
   return withRange ? `${base} (${shortDate(start)}~${shortDate(end)})` : base
 }
 
+/** 달을 이미 고른 화면용 짧은 이름 — 연·월 없이 '4주차'와 날짜 범위만. 달이 넘어가는 주는 날짜에 월이 드러난다 */
+export function weekShort(weekId: string) {
+  const { start, end } = weekRange(weekId)
+  const thu = new Date(start.getTime() + 3 * DAY)
+  return { nth: `${Math.floor((thu.getDate() - 1) / 7) + 1}주차`, range: `${shortDate(start)}~${shortDate(end)}` }
+}
+
 /** 제출 마감 — 목요일 18시. 엑셀 행 날짜가 모두 목요일이라 목요일 보고로 본다(시각은 확인 필요) */
 export function dueAt(weekId: string) {
   const { start } = weekRange(weekId)
