@@ -41,14 +41,68 @@ export function demoSummary(db: Db, c: Collected, o: { orgId: string; weekId: st
   return lines.join('\n')
 }
 
+/**
+ * 스트리밍 텍스트(아틀라스 129) — 다 만들 때까지 기다리지 않고 만들어지는 대로 글자를 차례로 붙여 보여 준다.
+ * 끝에는 깜빡이는 가는 커서가 따라오고, 다 나오면 커서가 흐려지며 사라진다.
+ * 긴 글도 2초 안에 끝나게 한 번에 붙이는 글자 수를 늘린다. 붙는 조각마다 블러 디졸브 — 흐림에서 또렷해지며 나타나고,
+ * 조각마다 따로 움직여 다음 조각이 붙어도 앞 조각의 디졸브가 끊기지 않는다.
+ * 움직임 줄이기 설정이면 한 번에 다 보인다
+ */
+const STEP_MS = 35
+const MAX_STEPS = 50
+
+function StreamText({ text, onDone }: { text: string; onDone?: () => void }) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [n, setN] = useState(reduced ? text.length : 0)
+  // 붙은 조각들의 끝 위치 — 조각마다 따로 디졸브한다
+  const [cuts, setCuts] = useState<number[]>(reduced ? [text.length] : [])
+  const done = n >= text.length
+  useEffect(() => {
+    if (reduced) return
+    const step = Math.max(1, Math.ceil(text.length / MAX_STEPS))
+    const id = window.setInterval(() => {
+      setN((v) => {
+        if (v >= text.length) {
+          clearInterval(id)
+          return v
+        }
+        const next = Math.min(text.length, v + step)
+        setCuts((c) => (c[c.length - 1] === next ? c : [...c, next]))
+        return next
+      })
+    }, STEP_MS)
+    return () => clearInterval(id)
+  }, [text, reduced])
+  useEffect(() => {
+    if (done) onDone?.()
+  }, [done, onDone])
+  // 글이 칸 아래로 늘어나면 커서가 보이는 데까지 따라 내려간다
+  const caret = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!done) caret.current?.scrollIntoView({ block: 'nearest' })
+  }, [n, done])
+  return (
+    <pre className="out ai-text" aria-live="polite" aria-busy={!done}>
+      {cuts.map((end, i) => (
+        <span key={end} className="stream-new">
+          {text.slice(i ? cuts[i - 1] : 0, end)}
+        </span>
+      ))}
+      <span ref={caret} aria-hidden className={`stream-caret${done ? ' off' : ''}`} />
+    </pre>
+  )
+}
+
 export function AiSummary({ text }: { text: string }) {
   const toast = useToast()
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [streamed, setStreamed] = useState(false)
   const timer = useRef<number | null>(null)
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), [])
 
   const run = () => {
     setState('busy')
+    setStreamed(false)
     timer.current = window.setTimeout(() => setState('done'), 1600)
   }
 
@@ -73,8 +127,8 @@ export function AiSummary({ text }: { text: string }) {
       )}
       {state === 'done' && (
         <div className="ai-result">
-          <pre className="out ai-text">{text}</pre>
-          <div className="row end">
+          <StreamText text={text} onDone={() => setStreamed(true)} />
+          <div className={`row end ai-after${streamed ? ' shown' : ''}`}>
             <button className="btn btn-sub2 btn-sm" onClick={async () => toast((await copyText(text)) ? '요약을 복사했어요' : '복사하지 못했어요')}>
               요약 복사
             </button>

@@ -1,5 +1,6 @@
 // 5-1 작성 — 한 주의 보고를 프로젝트별 묶음으로 쓰고 제출한다.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { playFlip, snapshotFlip } from '../flip'
 import type { Db, ItemKind, Report, ReportItem } from '../types'
 import { itemsOf, projectLabel, reportOf, teamOf, useStore } from '../store'
 import { copyText, reportText } from '../rollup'
@@ -60,7 +61,13 @@ export default function WritePage() {
   return <WriteForm key={weekId} weekId={weekId} thisWeek={thisWeek} dir={dir.current} onWeek={(w) => setParams({ week: w === thisWeek ? undefined : w })} />
 }
 
-function WriteForm({ weekId, thisWeek, dir, onWeek }: { weekId: string; thisWeek: string; dir?: 'next' | 'prev'; onWeek: (w: string) => void }) {
+function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; thisWeek: string; dir?: 'next' | 'prev'; onWeek: (w: string) => void }) {
+  // 주차를 옮길 때 머리의 단추·상태 표시와 본문 칸 높이가 툭 튀지 않게 — 바꾸기 전 자리를 재 두고, 새로 그린 뒤 그 자리에서 미끄러지게
+  const onWeek = (w: string) => {
+    snapshotFlip()
+    goWeek(w)
+  }
+  useLayoutEffect(() => playFlip(), [])
   const { db, me, update } = useStore()
   const toast = useToast()
   const report = reportOf(db, me.id, weekId)
@@ -160,7 +167,10 @@ function WriteForm({ weekId, thisWeek, dir, onWeek }: { weekId: string; thisWeek
   function remove(key: string) {
     // 접히는 높이를 지금 높이에서 시작하게 고정해 둔다
     const el = document.querySelector<HTMLElement>(`[data-sort-id="${key}"]`)
-    if (el) el.style.height = `${el.offsetHeight}px`
+    if (el) {
+      el.style.transition = ''
+      el.style.height = `${el.offsetHeight}px`
+    }
     requestAnimationFrame(() => setLeaving((s) => new Set(s).add(key)))
     window.setTimeout(() => {
       setBlocks((l) => (l.length === 1 ? [emptyBlock()] : l.filter((b) => b.key !== key)))
@@ -170,7 +180,7 @@ function WriteForm({ weekId, thisWeek, dir, onWeek }: { weekId: string; thisWeek
         return n
       })
       setDirty(true)
-    }, 300)
+    }, 460)
   }
 
   function reorderBlocks(keys: string[]) {
@@ -287,29 +297,29 @@ function WriteForm({ weekId, thisWeek, dir, onWeek }: { weekId: string; thisWeek
       <header className="page-head">
         <div>
           <div className="week-nav">
-            <button className="btn btn-sub2 btn-icon" aria-label="이전 주" onClick={() => onWeek(prevWeek)}>
+            <button data-flip="prev" className="btn btn-sub2 btn-icon" aria-label="이전 주" onClick={() => onWeek(prevWeek)}>
               <ChevronLeft />
             </button>
-            <span className="week-label">{weekLabel(weekId)}</span>
-            <button className="btn btn-sub2 btn-icon" aria-label="다음 주" disabled={weekId >= shiftWeek(thisWeek, 1)} onClick={() => onWeek(shiftWeek(weekId, 1))}>
+            <span data-flip="label" className="week-label">{weekLabel(weekId)}</span>
+            <button data-flip="next" className="btn btn-sub2 btn-icon" aria-label="다음 주" disabled={weekId >= shiftWeek(thisWeek, 1)} onClick={() => onWeek(shiftWeek(weekId, 1))}>
               <ChevronRight />
             </button>
             {weekId !== thisWeek && (
-              <button className="btn btn-sub2 btn-sm" onClick={() => onWeek(thisWeek)}>
+              <button data-flip="today" className="btn btn-sub2 btn-sm" onClick={() => onWeek(thisWeek)}>
                 이번 주로
               </button>
             )}
           </div>
         </div>
         <div className="head-meta">
-          <span className={status.cls}>{status.label}</span>
-          <span className={due.over ? 'meta warn' : 'meta'}>{due.text}</span>
+          <span data-flip="status" className={status.cls}>{status.label}</span>
+          <span data-flip="due" className={due.over ? 'meta warn' : 'meta'}>{due.text}</span>
         </div>
       </header>
       </div>
 
       <div className="page-body week-swap" data-dir={dir}>
-      <section className="sheet sheet-bare">
+      <section data-flip="sheet" data-flip-size className="sheet sheet-bare">
         {readOnly ? (
           <p className="notice">마감이 지난 주차라 읽기만 할 수 있어요</p>
         ) : (

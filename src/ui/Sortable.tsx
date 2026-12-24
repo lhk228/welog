@@ -49,6 +49,10 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
         requestAnimationFrame(() => {
           it.style.transition = 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)'
           it.style.transform = ''
+          // 끝나면 줄에 붙여 둔 전환을 떼어, 삭제·강조 같은 스타일 전환이 가려지지 않게 한다
+          window.setTimeout(() => {
+            if (!it.style.transform) it.style.transition = ''
+          }, 300)
         })
       }
       // 새로 생긴 줄 — 높이 0에서 펼쳐지며 나타나고, 아래 내용은 그만큼 부드럽게 밀려 내려간다 (처음 그릴 때는 제외)
@@ -67,10 +71,10 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     return () => sc?.removeEventListener('scroll', on)
   }, [dragging])
 
+  // 새 카드 — 자리(높이)가 먼저 열려 아래 내용이 밀려 내려가고, 카드는 살짝 아래에서 솟아오르며 커진다(팝, 약 0.4초)
   const grow = (it: HTMLElement) => {
     it.dataset.grown = '1'
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       it.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
       return
     }
@@ -78,11 +82,20 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     const gap = parseFloat(getComputedStyle(it.parentElement!).rowGap) || 0
     it.animate(
       [
-        { height: '0px', marginTop: `${-gap}px`, paddingTop: '0px', paddingBottom: '0px', opacity: 0, overflow: 'hidden' },
-        { height: `${h}px`, marginTop: '0px', opacity: 1, overflow: 'hidden', offset: 0.7 },
-        { height: `${h}px`, marginTop: '0px', opacity: 1, overflow: 'hidden' },
+        { height: '0px', marginTop: `${-gap}px`, paddingTop: '0px', paddingBottom: '0px', overflow: 'clip' },
+        { height: `${h}px`, marginTop: '0px', overflow: 'clip', offset: 0.55 },
+        { height: `${h}px`, marginTop: '0px' },
       ],
-      { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
+    // 팝 — 끝에서 아주 조금 넘었다가 자리 잡는다
+    it.animate(
+      [
+        { opacity: 0, transform: 'translateY(14px) scale(0.94)' },
+        { opacity: 1, transform: 'translateY(-2px) scale(1.012)', offset: 0.7 },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
   }
 

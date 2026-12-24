@@ -434,6 +434,16 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 @keyframes ai-dot { 0%, 100% { opacity: 0.25; transform: none; } 40% { opacity: 1; transform: translateY(-2px); } }
 .ai-result { display: flex; flex-direction: column; gap: 8px; animation: dissolve-in 380ms var(--ease-out); }
 pre.ai-text { white-space: pre-wrap; max-height: none; font-family: inherit; font-size: 13px; }
+/* 스트리밍 텍스트 — 붙는 조각마다 블러 디졸브(흐림에서 또렷해지며 나타남), 끝에 가는 커서가 깜빡이며 따라온다 */
+.stream-new { animation: stream-in 480ms var(--ease-out) both; }
+@keyframes stream-in { from { opacity: 0; filter: blur(6px); } 60% { opacity: 1; } to { opacity: 1; filter: blur(0); } }
+.stream-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--main); animation: caret-blink 1s ease-in-out infinite; transition: opacity 320ms var(--ease-out); }
+.stream-caret.off { opacity: 0; animation: none; }
+@keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+/* 다 나온 뒤에 복사 단추가 떠오른다 */
+.ai-after { opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); }
+.ai-after.shown { opacity: 1; transform: none; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .stream-new { animation: none; } .stream-caret { animation: none; } .ai-after { transform: none; } }
 .push-left { margin-right: auto; }
 @media (prefers-reduced-motion: reduce) { .ai-dots i { animation: none; opacity: 0.6; } .le-line { transition: none; } }
 
@@ -443,8 +453,9 @@ pre.ai-text { white-space: pre-wrap; max-height: none; font-family: inherit; fon
 .sort-item.card .sort-handle { margin-top: 2px; }
 .sort-item.card .sort-body { flex: 1; min-width: 0; font-size: inherit; font-weight: 400; }
 .sort-item.card.lifted { border-color: var(--navy); box-shadow: var(--shadow-float); }
-/* 삭제 — 흐려지며 높이·여백이 접혀, 아래 카드가 그 자리로 올라온다 (높이는 지울 때 지금 값으로 고정해 둔다) */
-.sort-item.card.leaving { opacity: 0; height: 0 !important; padding-top: 0; padding-bottom: 0; margin-top: -12px; border-width: 0; overflow: hidden; pointer-events: none; transition: opacity 200ms var(--ease-in), height 280ms var(--ease-out), padding 280ms var(--ease-out), margin 280ms var(--ease-out), border-width 280ms var(--ease-out); }
+/* 삭제 — 디졸브: 먼저 흐려지며 살짝 작아지고(0.22초), 이어서 높이·여백이 접혀 아래 카드가 미끄러지듯 올라온다.
+   높이는 지울 때 지금 값으로 고정해 둔다. 메뉴 전환의 흐림 디졸브와 같은 결이라 화면이 한 가지 말투로 움직인다 */
+.sort-item.card.leaving { opacity: 0; filter: blur(3px); transform: scale(0.985); height: 0 !important; padding-top: 0; padding-bottom: 0; margin-top: -12px; border-width: 0; overflow: hidden; pointer-events: none; transition: opacity 220ms var(--ease-in), filter 220ms var(--ease-in), transform 220ms var(--ease-in), height 320ms var(--ease-out) 120ms, padding 320ms var(--ease-out) 120ms, margin 320ms var(--ease-out) 120ms, border-width 320ms var(--ease-out) 120ms; }
 .sort-item.card.block-error { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger), var(--shadow); }
 .sort-item.card.block-dup { border-color: color-mix(in srgb, var(--danger) 55%, var(--paper)); }
 .card-delete { margin-left: auto; }
@@ -552,5 +563,5 @@ span.sort-handle { display: grid; }
 @keyframes week-in-prev { from { opacity: 0; transform: translateX(-24px); filter: blur(2px); } }
 @media (prefers-reduced-motion: reduce) {
   .week-swap[data-dir] > * { animation: fade-in 200ms ease-out both; }
-  .sort-item.card.leaving { transition: opacity 200ms ease-out; }
+  .sort-item.card.leaving { transition: opacity 200ms ease-out; filter: none; transform: none; }
 }
