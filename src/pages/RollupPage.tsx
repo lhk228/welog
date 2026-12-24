@@ -6,6 +6,7 @@ import { useRoute } from '../route'
 import { useToast } from '../toast'
 import { KINDS, buildText, changedSince, collect, copyText, mergedOrder, type Entry } from '../rollup'
 import { Select } from '../ui/Select'
+import { swipeBack } from '../swipe'
 import { Segmented } from '../ui/Segmented'
 import { Sortable } from '../ui/Sortable'
 import { Modal, originOf, type Origin } from '../ui/Modal'
@@ -32,7 +33,11 @@ export default function RollupPage() {
   const head = (
       <header className="page-head">
         <div className="head-meta row">
-          <Select aria-label="주차" value={weekId} options={recentWeeks(12).map((w) => ({ value: w, label: weekLabel(w) }))} onChange={(v) => setParams({ week: v })} />
+          <Select aria-label="주차" value={weekId} options={recentWeeks(12).map((w) => ({ value: w, label: weekLabel(w) }))} onChange={(v) => {
+            // 주차를 바꾸면 두 칸의 글 영역 안에서만 블러 페이드 전환(아틀라스 125를 줄인 것) — 지난 주면 오른쪽으로, 다음 주면 왼쪽으로
+            swipeBack('.stage .rollup .pane-scroll', v < weekId ? 'prev' : 'next')
+            setParams({ week: v })
+          }} />
           {units.length > 1 && (
             <Select
               aria-label="취합 단위"

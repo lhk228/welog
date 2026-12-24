@@ -54,6 +54,12 @@ export function MorphButton({ label, doneLabel, action, className = 'btn btn-sub
         <svg className="morph-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
           <path d="M12 3a9 9 0 1 0 9 9" />
         </svg>
+        {/* 보조 동작(아틀라스 384) — 체크가 주 동작이고, 조금 늦게 작은 반짝임이 퍼진다 */}
+        <span className="morph-sparks">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+            <i key={a} style={{ '--a': `${a}deg` } as React.CSSProperties} />
+          ))}
+        </span>
         <svg className="morph-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12.5 10 17.5 19 7" />
         </svg>

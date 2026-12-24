@@ -1,13 +1,15 @@
 // 5-0 프로젝트 목록 관리(최소) — 프로젝트명을 하나로 맞춘다. 삭제 없이 종료만 한다.
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Project } from '../types'
 import { canManageProjects, orgName, useStore } from '../store'
 import { useToast } from '../toast'
 import { Empty } from '../components'
 import { uid } from '../seed'
 import { Select } from '../ui/Select'
-import { Modal } from '../ui/Modal'
+import { Modal, originOf, type Origin } from '../ui/Modal'
 import { ProjectName } from '../ui/ProjectName'
+import { staggerIn } from '../stagger'
+import { invalidCls, revealInvalid } from '../invalid'
 
 type Draft = Omit<Project, 'id' | 'isCommon'> & { id?: string }
 
@@ -18,11 +20,28 @@ export default function ProjectsPage() {
   const [q, setQ] = useState('')
   const [onlyActive, setOnlyActive] = useState(true)
   const [draft, setDraft] = useState<Draft | null>(null)
+  // 창은 누른 단추 자리에서 커져 열린다
+  const [origin, setOrigin] = useState<Origin>(null)
+  const open = (el: Element, d: Draft) => {
+    setOrigin(originOf(el))
+    setDraft(d)
+  }
 
   const list = db.projects
     .filter((p) => (!onlyActive || p.status === 'active') && (!q || `${p.client} ${p.name} ${p.shortName}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => Number(a.isCommon) - Number(b.isCommon) || Number(a.status === 'closed') - Number(b.status === 'closed'))
   const teams = db.orgs
+
+  // 순차 등장(아틀라스 120) — 처음 열 때와 숨긴(종료된) 프로젝트를 펼칠 때 새로 생긴 줄이 하나씩 차례로
+  const tbody = useRef<HTMLTableSectionElement>(null)
+  const seen = useRef<Set<string> | null>(null)
+  const ids = list.map((p) => p.id).join(',')
+  useLayoutEffect(() => {
+    const rows = [...(tbody.current?.rows ?? [])]
+    const prev = seen.current
+    seen.current = new Set(rows.map((r) => r.dataset.id ?? ''))
+    staggerIn(prev ? rows.filter((r) => !prev.has(r.dataset.id ?? '')) : rows)
+  }, [ids])
 
   function setStatus(p: Project, status: Project['status']) {
     update((db) => ({ ...db, projects: db.projects.map((x) => (x.id === p.id ? { ...x, status } : x)) }))
@@ -43,7 +62,7 @@ export default function ProjectsPage() {
             진행 중만 보기
           </label>
           {canEdit && (
-            <button className="btn btn-main" onClick={() => setDraft({ client: '', name: '', shortName: '', orgId: teams.find((t) => t.type === 'team')?.id ?? '', startDate: '', endDate: null, status: 'active' })}>
+            <button className="btn btn-main" onClick={(e) => open(e.currentTarget, { client: '', name: '', shortName: '', orgId: teams.find((t) => t.type === 'team')?.id ?? '', startDate: '', endDate: null, status: 'active' })}>
               프로젝트 추가
             </button>
           )}
@@ -55,7 +74,7 @@ export default function ProjectsPage() {
             title={db.projects.length ? '찾는 프로젝트가 없어요' : '등록된 프로젝트가 없어요'}
             action={
               canEdit && !db.projects.length ? (
-                <button className="btn btn-main" onClick={() => setDraft({ client: '', name: '', shortName: '', orgId: '', startDate: '', endDate: null, status: 'active' })}>
+                <button className="btn btn-main" onClick={(e) => open(e.currentTarget, { client: '', name: '', shortName: '', orgId: '', startDate: '', endDate: null, status: 'active' })}>
                   프로젝트 추가
                 </button>
               ) : undefined
@@ -74,9 +93,9 @@ export default function ProjectsPage() {
                 {canEdit && <th aria-label="관리" />}
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={tbody}>
               {list.map((p) => (
-                <tr key={p.id} className={p.status === 'closed' ? 'dim' : undefined}>
+                <tr key={p.id} data-id={p.id} className={p.status === 'closed' ? 'dim' : undefined}>
                   <td>{p.client || '-'}</td>
                   <td className="strong">
                     <ProjectName id={p.id} text={p.name} />
@@ -92,7 +111,10 @@ export default function ProjectsPage() {
                     <td>
                       {!p.isCommon && (
                         <div className="row end">
-                          <button className="btn btn-sub2 btn-sm" onClick={() => setDraft({ ...p })}>
+                          <button
+                            className="btn btn-sub2 btn-sm"
+                            onClick={(e) => open(e.currentTarget, { ...p })}
+                          >
                             수정
                           </button>
                           <button className={`btn btn-sm ${p.status === 'active' ? 'btn-danger' : 'btn-sub'}`} onClick={() => setStatus(p, p.status === 'active' ? 'closed' : 'active')}>
@@ -115,12 +137,13 @@ export default function ProjectsPage() {
       {draft && (
         <ProjectDialog
           draft={draft}
+          origin={origin}
           onClose={() => setDraft(null)}
           onSave={(d) => {
             const name = d.name.trim()
             const key = (c: string, n: string) => `${c}|${n}`.replace(/\s/g, '')
             const dup = db.projects.find((p) => p.id !== d.id && key(p.client, p.name) === key(d.client, name))
-            if (dup) return `'${dup.name}'이 이미 있어요${dup.status === 'closed' ? ' (종료됨). 목록에서 다시 진행으로 바꿔 주세요' : ''}`
+            if (dup) return dup.status === 'closed' ? `'${dup.name}'은 종료된 프로젝트로 이미 있어요. 목록에서 다시 진행으로 바꿔 주세요` : `'${dup.name}'이 이미 있어요`
             update((db) => {
               const next: Project = { ...d, id: d.id ?? uid('p'), client: d.client.trim(), name, shortName: d.shortName.trim(), isCommon: false }
               return { ...db, projects: d.id ? db.projects.map((p) => (p.id === d.id ? next : p)) : [...db.projects, next] }
@@ -135,20 +158,34 @@ export default function ProjectsPage() {
   )
 }
 
-function ProjectDialog({ draft, onClose, onSave }: { draft: Draft; onClose: () => void; onSave: (d: Draft) => string | null }) {
+function ProjectDialog({ draft, origin, onClose, onSave }: { draft: Draft; origin: Origin; onClose: () => void; onSave: (d: Draft) => string | null }) {
   const { db } = useStore()
+  const toast = useToast()
   const [d, setD] = useState(draft)
-  const [error, setError] = useState<string | null>(null)
+  // 비운 필수 칸·잘못된 칸 — 그 칸만 강조하고 토스트로 알린다. 입력을 시작하면 강조가 서서히 빠진다
+  type Key = 'name' | 'orgId' | 'endDate'
+  const [bad, setBad] = useState<Set<Key>>(new Set())
+  const [was, setWas] = useState<Set<Key>>(new Set())
+  const flag = (k: Key, msg: string) => {
+    setBad(new Set([k]))
+    setWas((w) => new Set(w).add(k))
+    toast(msg, 'bad')
+    revealInvalid()
+  }
+  const clear = (k: Key) => setBad((b) => (b.has(k) ? new Set([...b].filter((x) => x !== k)) : b))
+  const cls = (k: Key) => invalidCls(bad.has(k), was.has(k))
   const submit = () => {
-    if (!d.name.trim()) return setError('사업명을 써 주세요')
-    if (!d.orgId) return setError('담당 조직을 골라 주세요')
-    if (d.endDate && d.startDate && d.endDate < d.startDate) return setError('종료일이 시작일보다 빨라요')
-    setError(onSave(d))
+    if (!d.name.trim()) return flag('name', '사업명을 입력해 주세요')
+    if (!d.orgId) return flag('orgId', '담당 조직을 선택해 주세요')
+    if (d.endDate && d.startDate && d.endDate < d.startDate) return flag('endDate', '종료일을 시작일 뒤로 골라 주세요')
+    const dup = onSave(d)
+    if (dup) flag('name', dup)
   }
 
   return (
     <Modal
       title={d.id ? '프로젝트 수정' : '프로젝트 추가'}
+      origin={origin}
       onClose={onClose}
       footer={
         <>
@@ -167,7 +204,7 @@ function ProjectDialog({ draft, onClose, onSave }: { draft: Draft; onClose: () =
         </label>
         <label className="field">
           <span className="field-label">사업명</span>
-          <input className="input" value={d.name} placeholder="예: 스마트물류 관제 플랫폼 구축" onChange={(e) => (setD({ ...d, name: e.target.value }), setError(null))} />
+          <input className={`input${cls('name')}`} value={d.name} placeholder="예: 스마트물류 관제 플랫폼 구축" onChange={(e) => (setD({ ...d, name: e.target.value }), clear('name'))} />
         </label>
         <label className="field">
           <span className="field-label">약칭 (선택)</span>
@@ -177,23 +214,23 @@ function ProjectDialog({ draft, onClose, onSave }: { draft: Draft; onClose: () =
           <span className="field-label">담당 조직</span>
           <Select
             aria-label="담당 조직"
+            className={cls('orgId')}
             value={d.orgId}
             placeholder="조직 선택"
             options={db.orgs.map((o) => ({ value: o.id, label: o.name }))}
-            onChange={(v) => (setD({ ...d, orgId: v }), setError(null))}
+            onChange={(v) => (setD({ ...d, orgId: v }), clear('orgId'))}
           />
         </label>
         <div className="two-col">
           <label className="field">
             <span className="field-label">시작일</span>
-            <input className="input" type="date" value={d.startDate} onChange={(e) => setD({ ...d, startDate: e.target.value })} />
+            <input className="input" type="date" value={d.startDate} onChange={(e) => (setD({ ...d, startDate: e.target.value }), clear('endDate'))} />
           </label>
           <label className="field">
             <span className="field-label">종료일 (선택)</span>
-            <input className="input" type="date" value={d.endDate ?? ''} onChange={(e) => (setD({ ...d, endDate: e.target.value || null }), setError(null))} />
+            <input className={`input${cls('endDate')}`} type="date" value={d.endDate ?? ''} onChange={(e) => (setD({ ...d, endDate: e.target.value || null }), clear('endDate'))} />
           </label>
         </div>
-        {error && <p className="field-error">{error}</p>}
     </Modal>
   )
 }

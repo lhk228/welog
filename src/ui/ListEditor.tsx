@@ -14,9 +14,10 @@ interface Props {
   readOnly?: boolean
   minLines?: number
   'aria-label'?: string
+  className?: string
 }
 
-export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 3, 'aria-label': ariaLabel }: Props) {
+export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 3, className = '', 'aria-label': ariaLabel }: Props) {
   const lines = parseText(value)
   const box = useRef<HTMLDivElement>(null)
   const focusReq = useRef<{ index: number; caret: number } | null>(null)
@@ -180,7 +181,7 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
   return (
     <div
       ref={box}
-      className={`list-editor${readOnly ? ' readonly' : ''}`}
+      className={`list-editor${readOnly ? ' readonly' : ''}${className}`}
       role="group"
       aria-label={ariaLabel}
       style={{ minHeight: `${minLines * 1.6 + 1.2}em` }}

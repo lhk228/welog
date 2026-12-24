@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Db, Report, ReportItem } from './types'
 import { itemsOf } from './store'
 import { reportOrder } from './rollup'
@@ -14,8 +14,21 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
   )
 }
 
-export function Fold({ head, children, defaultOpen = false }: { head: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+/** 모두 펼치기·모두 접기 신호 — v 가 바뀔 때마다 아래 접기들이 open 값으로 맞춘다 */
+export const FoldAll = createContext<{ open: boolean; v: number }>({ open: true, v: 0 })
+
+/** 접기 상태 — 처음 값에서 시작하고, 모두 펼치기·접기 신호가 오면 따른다 */
+export function useFoldState(defaultOpen: boolean) {
+  const all = useContext(FoldAll)
   const [open, setOpen] = useState(defaultOpen)
+  useEffect(() => {
+    if (all.v) setOpen(all.open)
+  }, [all])
+  return [open, setOpen] as const
+}
+
+export function Fold({ head, children, defaultOpen = false }: { head: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useFoldState(defaultOpen)
   return (
     <div className="fold">
       <button className="fold-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -56,6 +69,26 @@ export function matchesAll(text: string, q: string) {
   return keywords(q).every((k) => t.includes(k))
 }
 
+/** 키워드가 들어간 글자만 테마색으로 칠한다 */
+export function Marked({ text, q }: { text: string; q: string }) {
+  const ks = keywords(q)
+  if (!ks.length) return <>{text}</>
+  const re = new RegExp(`(${ks.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
+  return (
+    <>
+      {text.split(re).map((part, i) =>
+        i % 2 ? (
+          <mark key={i} className="kw">
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
 function Lines({ items, all, q }: { items: ReportItem[]; all: ReportItem[]; q: string }) {
   return (
     <ul className="lines">
@@ -63,7 +96,7 @@ function Lines({ items, all, q }: { items: ReportItem[]; all: ReportItem[]; q: s
         const kids = all.filter((c) => c.parentItemId === it.id)
         return (
           <li key={it.id} className={`${it.plain ? 'plain' : ''}${q && matches(it.content, q) ? ' hit' : ''}`}>
-            {it.content}
+            <Marked text={it.content} q={q} />
             {kids.length > 0 && <Lines items={kids} all={all} q={q} />}
           </li>
         )
@@ -90,11 +123,11 @@ export function ReportBody({ db, report, onlyProject, q = '' }: { db: Db; report
             )}
             <div className="two-col">
               <div>
-                <p className="col-label">금주 실적</p>
+                <p className="col-label col-done">금주 실적</p>
                 {top('done').length ? <Lines items={top('done')} all={all} q={q} /> : <p className="faint">없음</p>}
               </div>
               <div>
-                <p className="col-label">차주 계획</p>
+                <p className="col-label col-plan">차주 계획</p>
                 {top('plan').length ? <Lines items={top('plan')} all={all} q={q} /> : <p className="faint">없음</p>}
               </div>
             </div>

@@ -42,6 +42,13 @@ html[data-font='pretendard'] { --font-base: 'Pretendard Web', 'Pretendard Variab
   /* 비활성 전용 회색 */
   --gray-bg: #e7e9ec;
   --gray-ink: #9aa0a8;
+  /* 조회 구획 색 — 남색·민트에 맞춘 세 번째 색(기타·이슈용 호박색). 글자는 진하게 섞어 읽힘을 맞춘다 */
+  --amber: #c88a1e;
+  --amber-tint: color-mix(in srgb, var(--amber) 13%, var(--paper));
+  --amber-ink: color-mix(in srgb, var(--amber) 62%, var(--navy));
+  /* 사람 구획용 남청색 — 남색과 한 계열이지만 회색으로 보이지 않게 푸른 기를 더했다 */
+  --indigo: #3d5ba9;
+  --indigo-tint: color-mix(in srgb, var(--indigo) 9%, var(--paper));
   --danger-tint: color-mix(in srgb, var(--danger) 9%, var(--paper));
   --focus: 0 0 0 3px color-mix(in srgb, var(--navy) 16%, transparent);
   --shadow: 0 1px 2px color-mix(in srgb, var(--navy) 6%, transparent), 0 8px 24px -16px color-mix(in srgb, var(--navy) 30%, transparent);
@@ -238,7 +245,7 @@ input[type='checkbox']:disabled { cursor: not-allowed; opacity: 0.45; filter: gr
 .btn-icon .ic { width: 15px; height: 15px; }
 .caret.open { transform: rotate(90deg); }
 .fold-title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.fold .report-body { padding: 0 0 14px 22px; }
+.fold .report-body { padding: 16px 0 14px 22px; }
 
 .empty { text-align: center; padding: 44px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty-title { font-weight: 600; font-size: 15px; }
@@ -249,7 +256,6 @@ input[type='checkbox']:disabled { cursor: not-allowed; opacity: 0.45; filter: gr
 .blocks { display: flex; flex-direction: column; }
 .block { padding: 18px 0; border-top: 1px solid var(--line); animation: fade-up 280ms var(--ease-out); transition: box-shadow var(--t) var(--ease-out), padding var(--t) var(--ease-out); }
 .block:first-child { border-top: 0; padding-top: 4px; }
-.block-error { box-shadow: inset 3px 0 0 var(--danger); padding-left: 14px; }
 .block-dup { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--danger) 55%, var(--paper)); padding-left: 14px; }
 .block-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .block-select { width: 360px; font-weight: 600; }
@@ -282,6 +288,7 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 .pane-head.filters { padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .filter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .filter .sel, .filter .input { font-size: 14px; font-weight: 400; }
+.filter .input { height: 36px; }
 .filter .sel { min-width: 150px; }
 .filter.grow { flex: 1; min-width: 260px; }
 .search-row { display: flex; gap: 6px; }
@@ -305,7 +312,7 @@ pre.out { margin: 0; padding: 14px 16px; background: var(--tint); border-radius:
 .note-line .lines { padding-left: 14px; }
 .note-tag { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .person-row { padding: 10px 0 10px 14px; border-left: 2px solid var(--line); margin-bottom: 8px; }
-.person-name { font-weight: 600; margin-bottom: 6px; }
+.person-name { font-weight: 600; margin-bottom: 12px; }
 .missing { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--danger); margin-bottom: 8px; }
 
 /* ---- 취합 ---- */
@@ -456,7 +463,6 @@ pre.ai-text { white-space: pre-wrap; max-height: none; font-family: inherit; fon
 /* 삭제 — 디졸브: 먼저 흐려지며 살짝 작아지고(0.22초), 이어서 높이·여백이 접혀 아래 카드가 미끄러지듯 올라온다.
    높이는 지울 때 지금 값으로 고정해 둔다. 메뉴 전환의 흐림 디졸브와 같은 결이라 화면이 한 가지 말투로 움직인다 */
 .sort-item.card.leaving { opacity: 0; filter: blur(3px); transform: scale(0.985); height: 0 !important; padding-top: 0; padding-bottom: 0; margin-top: -12px; border-width: 0; overflow: hidden; pointer-events: none; transition: opacity 220ms var(--ease-in), filter 220ms var(--ease-in), transform 220ms var(--ease-in), height 320ms var(--ease-out) 120ms, padding 320ms var(--ease-out) 120ms, margin 320ms var(--ease-out) 120ms, border-width 320ms var(--ease-out) 120ms; }
-.sort-item.card.block-error { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger), var(--shadow); }
 .sort-item.card.block-dup { border-color: color-mix(in srgb, var(--danger) 55%, var(--paper)); }
 .card-delete { margin-left: auto; }
 /* 카드가 바로 바닥에 놓이게 — 흰 면 안에 카드를 또 넣지 않는다 */
@@ -539,14 +545,15 @@ span.sort-handle { display: grid; }
 
 /* ---- 세그먼트 메뉴 — 테두리 하나 안에 칸을 나란히, 고른 칸 표시가 미끄러져 옮겨 간다 ---- */
 .segm { position: relative; display: inline-flex; align-self: flex-start; padding: 3px; gap: 2px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.segm-bar { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: var(--r-xs); background: var(--navy); }
-.segm-bar.ready { transition: transform 340ms var(--ease-out), width 340ms var(--ease-out); }
+/* 선택 표시 층 — 구이 필터는 움직이는 동안만(.gooing) 걸고, 글자 단추는 이 층 밖이라 흐려지지 않는다 */
+.segm-goo { position: absolute; inset: 0; pointer-events: none; }
+.segm-bar { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: var(--r-xs); background: var(--navy); transform-origin: center; }
+.segm-drop { position: absolute; top: 50%; left: -6px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--navy); opacity: 0; }
 .segm-btn { position: relative; z-index: 1; border: 0; background: none; padding: 6px 16px; border-radius: var(--r-xs); cursor: pointer; font-weight: 600; color: var(--muted); white-space: nowrap; transition: color 260ms var(--ease-out), background-color var(--t) var(--ease-out); }
 .segm-btn.on { color: var(--paper); cursor: default; }
 .segm-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 .segm-sm .segm-btn { padding: 4px 12px; font-size: 13px; }
 @media (hover: hover) and (pointer: fine) { .segm-btn:not(.on):hover { color: var(--ink); background: var(--tint); } }
-@media (prefers-reduced-motion: reduce) { .segm-bar.ready { transition: none; } }
 
 /* ---- 스크롤바 — 모든 스크롤 영역 같은 모양. 2px 또렷한 줄(둥근 반투명 막대 아님), 잡는 폭은 8px ---- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -564,4 +571,152 @@ span.sort-handle { display: grid; }
 @media (prefers-reduced-motion: reduce) {
   .week-swap[data-dir] > * { animation: fade-in 200ms ease-out both; }
   .sort-item.card.leaving { transition: opacity 200ms ease-out; filter: none; transform: none; }
+}
+
+/* ---- 조회 구획 색 — 박스 속 박스 대신 바탕 띠·왼쪽 색 줄·머리 색으로 나눈다 ----
+   주 머리 = 민트 띠, 사람 = 남청 왼쪽 줄(펼치면 남청 옅은 면), 과제 이름 = 민트 왼쪽 줄, 금주 실적 = 남색, 차주 계획 = 민트, 기타 = 호박색 */
+.tl-week { padding: 7px 12px; margin-bottom: 12px; background: var(--mint-tint); border-left: 3px solid var(--main); border-radius: var(--r-xs); color: var(--navy); align-items: center; }
+.tl-week .tl-range { color: var(--mint-ink); opacity: 0.85; }
+.tl-week .meta { color: var(--mint-ink); }
+.timeline .fold { border-top: 0; border-left: 3px solid var(--indigo); margin: 0 0 6px; padding-left: 4px; }
+.timeline .fold-head { padding: 9px 8px; }
+.timeline .fold-head[aria-expanded='true'] { background: var(--indigo-tint); }
+.timeline .fold-title { color: var(--navy); }
+.timeline .fold-title .faint { color: var(--indigo); }
+.person-row { border-left: 3px solid var(--indigo); }
+.person-row .person-name { color: var(--navy); }
+.proj-name { padding-left: 8px; border-left: 3px solid var(--main); color: var(--navy); }
+.col-label.col-done { color: var(--navy); }
+.col-label.col-plan { color: var(--mint-ink); }
+.col-label.col-done::before, .col-label.col-plan::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: currentColor; }
+.note-line { background: var(--amber-tint); }
+.note-line .note-tag { color: var(--amber-ink); }
+.timeline .chip-note { background: var(--amber-tint); color: var(--amber-ink); }
+
+/* ---- 주·사람 넘기기 ---- */
+.stepper { display: flex; align-items: center; gap: 6px; height: 36px; }
+.stepper-label { min-width: 168px; display: inline-flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.stepper-label.person { min-width: 128px; }
+.stepper-sub { font-size: 12px; font-weight: 500; color: var(--mint-ink); }
+/* 넘긴 방향으로 본문이 미끄러져 들어오고, 보기·조건이 바뀌면 흐림에서 또렷해진다 */
+.slide-swap[data-dir='next'] { animation: week-in-next 340ms var(--ease-out) both; }
+.slide-swap[data-dir='prev'] { animation: week-in-prev 340ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .slide-swap[data-dir] { animation: fade-in 200ms ease-out both; } }
+
+/* ---- 조회: 모두 펼치기·접기, 주 머리 접기 ---- */
+.sheet-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sheet-tools .push { margin-left: auto; }
+/* 모두 접기·펼치기 한 단추 — 두 아이콘을 겹쳐 두고 상태에 따라 돌며 바뀐다 */
+.fold-all { position: relative; }
+.fold-all .ic { position: absolute; transition: opacity 220ms var(--ease-out), transform 300ms var(--ease-out); }
+.fold-all[data-open='true'] .fa-expand, .fold-all[data-open='false'] .fa-collapse { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+@media (prefers-reduced-motion: reduce) { .fold-all .ic { transition: opacity 150ms ease-out; transform: none !important; } }
+.tl-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; border-radius: var(--r-xs); }
+.tl-toggle:focus-visible { outline: none; box-shadow: var(--focus); }
+.tl-toggle .caret { color: var(--mint-ink); }
+
+/* ---- 칩 필터 — 평소엔 한 줄, 올리면 패널이 아래로 넓어져 전부 보인다(스크롤 없음) ---- */
+/* 칸 줄 안의 세그먼트 — 입력·선택 칸과 같은 높이·글자 크기 */
+.filters .segm { height: 36px; padding: 2px; }
+.filters .segm-bar { top: 2px; bottom: 2px; }
+.filters .segm-btn { padding: 0 14px; font-size: 14px; }
+/* 사람·프로젝트 칩이 있으면 키워드 검색은 칩 줄 오른쪽으로 */
+.chipf { position: relative; height: 34px; }
+.chipf-panel { position: absolute; z-index: 6; top: -6px; left: -8px; right: -8px; box-sizing: border-box; height: 46px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; overflow: hidden; background: var(--paper); border-radius: var(--r-md); interpolate-size: allow-keywords; transition: height 320ms var(--ease-out), box-shadow 260ms var(--ease-out); }
+.chipf.has-more .chipf-panel { padding-right: 52px; }
+.chipf.has-more:hover .chipf-panel, .chipf.has-more:focus-within .chipf-panel { height: auto; box-shadow: var(--shadow-float); }
+.chipf-more { position: absolute; z-index: 7; right: 0; top: 4px; font-size: 12px; font-weight: 700; color: var(--mint-ink); background: var(--mint-tint); border-radius: var(--r-sm); padding: 3px 8px; pointer-events: none; transition: opacity 200ms var(--ease-out); }
+.chipf:hover .chipf-more, .chipf:focus-within .chipf-more { opacity: 0; }
+.fchip { flex: none; height: 30px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--navy) 30%, var(--paper)); border-radius: var(--r-sm); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color var(--t) var(--ease-out), color var(--t) var(--ease-out), border-color var(--t) var(--ease-out); }
+.fchip.on { background: var(--navy); border-color: var(--navy); color: var(--paper); cursor: default; }
+.fchip.dim:not(.on) { color: var(--muted); border-style: dashed; }
+.fchip:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (hover: hover) and (pointer: fine) { .fchip:not(.on):hover { border-color: var(--navy); background: var(--indigo-tint); } }
+@media (prefers-reduced-motion: reduce) { .chipf-panel { transition: none; } }
+
+/* ---- 조회: 기간(년도+월/주) · 키워드 강조 ---- */
+.period-row { gap: 8px; flex-wrap: nowrap; }
+.period-row .sel { min-width: 96px; }
+/* 키워드가 걸린 줄은 밑줄, 그 글자는 테마색(민트)으로 */
+mark.kw { background: var(--mint-tint); color: var(--mint-ink); font-weight: 700; border-radius: 2px; padding: 0 1px; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.hit { text-decoration-color: var(--main); }
+input[type='search']::-webkit-search-cancel-button { display: none; }
+
+/* ---- 기간 전환(아틀라스 125를 줄인 것) — 결과 카드 자리의 틀 안에서만, 옛 사본이 흐려지며 사라진다 ---- */
+.swap-frame { position: fixed; z-index: 30; overflow: hidden; pointer-events: none; }
+.swap-old { position: absolute !important; margin: 0 !important; max-height: none !important; }
+.swap-old, .swap-old * { animation: none !important; transition: none !important; }
+/* 조회 결과 칸은 바탕이 없어 — 사본이 새 내용을 가리도록 종이 바탕을 깐다 */
+.swap-old.slide-swap { background: var(--paper); }
+/* 새 내용이 옆에서 들어올 때 칸 밖으로 넘친 부분이 가로 스크롤을 만들지 않게 잘라 둔다 */
+.pane-scroll { overflow-x: hidden; }
+.page-body { overflow-x: hidden; }
+
+/* ---- 리플(아틀라스 63) — 누른 자리에서 퍼지는 물결 ---- */
+.btn { position: relative; overflow: hidden; isolation: isolate; }
+.ripple { position: absolute; z-index: -1; border-radius: 50%; background: currentColor; opacity: 0.24; transform: scale(0); pointer-events: none; animation: ripple 900ms var(--ease-out) forwards; }
+.btn-main .ripple { background: var(--main); opacity: 0.45; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+/* ---- 마이크로인터랙션(아틀라스 65) — 체크박스를 켜면 톡 튀고 둘레에 고리가 퍼진다 ---- */
+input[type='checkbox']:checked:focus { animation: cb-pop 460ms var(--ease-out); }
+@keyframes cb-pop {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--main) 55%, transparent); }
+  30% { transform: scale(1.2); }
+  60% { transform: scale(0.92); }
+  100% { transform: scale(1); box-shadow: 0 0 0 7px color-mix(in srgb, var(--main) 0%, transparent); }
+}
+
+/* ---- 보조 동작(아틀라스 384) — 저장됨 체크 뒤로 조금 늦게 작은 반짝임이 퍼진다 ---- */
+.morph-sparks { position: absolute; left: 20px; top: 50%; width: 0; height: 0; pointer-events: none; }
+.morph-sparks i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--main); opacity: 0; }
+.morph[data-phase='done'] .morph-sparks i { animation: spark 620ms var(--ease-out) 140ms; }
+.btn-main.morph[data-phase='done'] .morph-sparks i { background: var(--mint-tint); }
+@keyframes spark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(4px) scale(0.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(15px) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple { display: none; }
+  input[type='checkbox']:checked:focus { animation: none; }
+  .morph[data-phase='done'] .morph-sparks i { animation: none; }
+}
+
+/* ---- 조회 조건 칸 — 촘촘하게: 칸 높이 32px, 간격 좁게, 칩은 이름표를 옆에 둔 한 줄 ---- */
+.sheet-filters { padding: 12px 20px; }
+.sheet-filters .filters { gap: 8px 10px; }
+.sheet-filters .filter { gap: 3px; }
+.sheet-filters .sel, .sheet-filters .input { height: 32px; }
+.sheet-filters .filter .sel { min-width: 120px; }
+.sheet-filters .period-row { gap: 6px; }
+.sheet-filters .period-row .sel { min-width: 84px; }
+.sheet-filters .segm { height: 32px; }
+.sheet-filters .segm-btn { padding: 0 12px; font-size: 13px; }
+.sheet-filters .stepper { height: 32px; gap: 4px; }
+.sheet-filters .stepper .btn-icon { width: 28px; height: 28px; }
+.sheet-filters .stepper-label { min-width: 150px; font-size: 13px; }
+/* 모두 접기·펼치기 — 테두리·바탕 없이 화살표만 */
+.btn-bare { border: 0; background: none; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .btn-bare:hover:not(:disabled) { color: var(--navy); background: var(--tint); } }
+
+/* 결과 카드 맨 위 필터 줄 — 박스 없이 아래 내용과 선 하나로만 나눈다 */
+.result-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.result-filters .segm { height: 32px; }
+.result-filters .segm-btn { padding: 0 12px; font-size: 13px; }
+.result-filters .filter-chips { flex: 2 1 360px; min-width: 200px; }
+.result-filters .chipf { height: 30px; }
+.result-filters .chipf-panel { height: 42px; right: 0; }
+.result-filters .search { flex: 1 1 220px; min-width: 200px; }
+.result-filters .input { height: 32px; font-size: 14px; }
+.result-filters .fold-all { width: 28px; height: 32px; }
+.result-sheet > .hint { margin: -4px 0 -6px; }
+
+/* 필수 칸 비움 강조 — 두께는 그대로 두고 색·바깥 빛만(크기 변화 없음). 빠질 때도 천천히 */
+:is(.sel, .input, .list-editor).was-invalid { transition: border-color 480ms var(--ease-out), box-shadow 480ms var(--ease-out), background-color var(--t) var(--ease-out); }
+:is(.sel, .input, .list-editor).is-invalid,
+:is(.sel, .input, .list-editor).is-invalid:is(:hover, :focus, :focus-visible, :focus-within, [data-open]) {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent), 0 0 16px color-mix(in srgb, var(--danger) 30%, transparent);
 }

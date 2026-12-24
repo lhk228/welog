@@ -168,6 +168,22 @@ export function buildText(db: Db, c: Collected, o: Opts) {
   return lines.join('\n')
 }
 
+/** 엑셀 한 칸에 그대로 들어가게 복사 — 칸을 고르고 붙여도 줄이 여러 칸으로 갈라지지 않도록
+ *  같은 칸 줄바꿈(<br mso-data-placement:same-cell>)을 쓴 HTML 한 칸과, 칸 안 편집용 일반 글자를 함께 넣는다 */
+export async function copyExcelCell(text: string) {
+  const esc = (l: string) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/^ +/, (m) => '&nbsp;'.repeat(m.length))
+  const html =
+    '<table><tr><td style="white-space:normal;vertical-align:top">' +
+    text.split('\n').map(esc).join('<br style="mso-data-placement:same-cell">') +
+    '</td></tr></table>'
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })])
+    return true
+  } catch {
+    return copyText(text)
+  }
+}
+
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)

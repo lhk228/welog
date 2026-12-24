@@ -1,14 +1,16 @@
 // 5-1 작성 — 한 주의 보고를 프로젝트별 묶음으로 쓰고 제출한다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { playFlip, snapshotFlip } from '../flip'
+import { swipeBack } from '../swipe'
 import type { Db, ItemKind, Report, ReportItem } from '../types'
 import { itemsOf, projectLabel, reportOf, teamOf, useStore } from '../store'
-import { copyText, reportText } from '../rollup'
+import { copyExcelCell, reportText } from '../rollup'
 import { excelLine, itemsToText, parseText, textToItems } from '../listText'
 import { ListEditor } from '../ui/ListEditor'
 import { Select } from '../ui/Select'
 import { Sortable } from '../ui/Sortable'
 import { Modal, originOf, type Origin } from '../ui/Modal'
+import { invalidCls, revealInvalid } from '../invalid'
 import { MorphButton } from '../ui/MorphButton'
 import { ChevronLeft, ChevronRight } from '../ui/Icons'
 import { ProjectName } from '../ui/ProjectName'
@@ -44,26 +46,23 @@ function parseLines(text: string, reportId: string, projectId: string, kind: Ite
   return textToItems(text, (content, parentItemId, plain) => ({ id: uid('i'), reportId, projectId, kind, content, parentItemId, plain: plain || undefined, sortOrder: order++ }))
 }
 
+type Need = 'project' | 'content'
 const isBlank = (b: Block) => !b.done.trim() && !b.plan.trim() && !b.etc.trim()
 
 export default function WritePage() {
   const { params, setParams } = useRoute()
   const thisWeek = currentWeekId()
   const weekId = params.get('week') ?? thisWeek
-  // 주차를 옮긴 방향 — 다음 주면 오른쪽에서, 지난주면 왼쪽에서 본문이 들어온다 (처음 열 때는 방향 없음)
-  const last = useRef(weekId)
-  const dir = useRef<'next' | 'prev' | undefined>(undefined)
-  if (last.current !== weekId) {
-    dir.current = weekId > last.current ? 'next' : 'prev'
-    last.current = weekId
-  }
   // 주차가 바뀌면 입력 상태를 새로 시작한다
-  return <WriteForm key={weekId} weekId={weekId} thisWeek={thisWeek} dir={dir.current} onWeek={(w) => setParams({ week: w === thisWeek ? undefined : w })} />
+  return <WriteForm key={weekId} weekId={weekId} thisWeek={thisWeek} onWeek={(w) => setParams({ week: w === thisWeek ? undefined : w })} />
 }
 
-function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; thisWeek: string; dir?: 'next' | 'prev'; onWeek: (w: string) => void }) {
+function WriteForm({ weekId, thisWeek, onWeek: goWeek }: { weekId: string; thisWeek: string; onWeek: (w: string) => void }) {
   // 주차를 옮길 때 머리의 단추·상태 표시와 본문 칸 높이가 툭 튀지 않게 — 바꾸기 전 자리를 재 두고, 새로 그린 뒤 그 자리에서 미끄러지게
+  // 카드 칸 안에서만 블러 페이드 전환(아틀라스 125를 줄인 것) — 지난 주면 오른쪽으로, 다음 주면 왼쪽으로 살짝 밀린다.
+  // 머리의 단추·상태 표시는 제자리로 미끄러진다
   const onWeek = (w: string) => {
+    swipeBack('.stage .page-body > .sheet', w < weekId ? 'prev' : 'next')
     snapshotFlip()
     goWeek(w)
   }
@@ -78,7 +77,9 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
   const [blocks, setBlocks] = useState<Block[]>(() => blocksOf(db, report))
   const [dirty, setDirty] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(report?.updatedAt ?? null)
-  const [errors, setErrors] = useState<Set<string>>(new Set())
+  // 비운 필수 칸 — 카드 key 별로 '프로젝트'·'내용'. 한 번 강조됐던 칸은 빠질 때도 천천히(wasBad)
+  const [errors, setErrors] = useState<Map<string, Set<Need>>>(new Map())
+  const [wasBad, setWasBad] = useState<Set<string>>(new Set())
   const [showDup, setShowDup] = useState(false)
   const [preview, setPreview] = useState<Origin | false>(false)
   const [leaving, setLeaving] = useState<Set<string>>(new Set())
@@ -154,10 +155,15 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
 
   function edit(key: string, patch: Partial<Block>) {
     setBlocks((l) => l.map((b) => (b.key === key ? { ...b, ...patch } : b)))
+    // 그 칸에 입력을 시작하면 강조가 서서히 빠진다
+    const touched: Need[] = 'projectId' in patch ? ['project'] : ['content']
     setErrors((e) => {
-      if (!e.has(key)) return e
-      const n = new Set(e)
-      n.delete(key)
+      const cur = e.get(key)
+      if (!cur || !touched.some((t) => cur.has(t))) return e
+      const n = new Map(e)
+      const left = new Set([...cur].filter((t) => !touched.includes(t)))
+      if (left.size) n.set(key, left)
+      else n.delete(key)
       return n
     })
     setDirty(true)
@@ -227,14 +233,24 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
 
   function submit(): boolean {
     const filled = blocks.filter((b) => b.projectId || !isBlank(b))
-    if (!filled.length) {
-      toast('쓴 내용이 없어요. 금주 실적이나 차주 계획을 한 줄 이상 써 주세요', 'bad')
-      return false
+    // 아무것도 안 썼으면 첫 카드의 프로젝트·내용이 필수
+    const check = filled.length ? filled : blocks.slice(0, 1)
+    const bad = new Map<string, Set<Need>>()
+    for (const b of check) {
+      const need = new Set<Need>()
+      if (!b.projectId) need.add('project')
+      if (isBlank(b)) need.add('content')
+      if (need.size) bad.set(b.key, need)
     }
-    const bad = new Set(filled.filter((b) => !b.projectId || isBlank(b)).map((b) => b.key))
     if (bad.size) {
       setErrors(bad)
-      toast('프로젝트를 고르고 내용을 한 줄 이상 써 주세요', 'bad')
+      setWasBad((w) => new Set([...w, ...[...bad].flatMap(([k, n]) => [...n].map((t) => `${k}:${t}`))]))
+      // 무엇이 비었는지 첫 카드 기준으로 짧게
+      const [k, need] = [...bad][0]
+      const no = blocks.length > 1 ? `${blocks.findIndex((b) => b.key === k) + 1}번 카드 ` : ''
+      const what = need.has('project') && need.has('content') ? '프로젝트를 고르고 금주 실적이나 차주 계획을 입력해 주세요' : need.has('project') ? '프로젝트를 선택해 주세요' : '금주 실적이나 차주 계획을 입력해 주세요'
+      toast(`${no}${what}${bad.size > 1 ? ` 외 ${bad.size - 1}곳` : ''}`, 'bad')
+      revealInvalid()
       return false
     }
     if (dupIds.length) {
@@ -248,13 +264,15 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
     return true
   }
 
+  const contentCls = (key: string) => invalidCls(!!errors.get(key)?.has('content'), wasBad.has(`${key}:content`))
+
   // 프로젝트 카드 — 손잡이를 잡고 끌어 순서를 바꾸고, 오른쪽 위 삭제로 뺀다
   const renderCard = (b: Block, i: number) => (
     <div className="card-inner">
       <div className="block-head">
         <span className="block-no">{i + 1}</span>
         <Select
-          className="block-select"
+          className={`block-select${invalidCls(!!errors.get(b.key)?.has('project'), wasBad.has(`${b.key}:project`))}`}
           aria-label={`${i + 1}번 카드 프로젝트`}
           value={b.projectId}
           disabled={readOnly}
@@ -268,15 +286,14 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
           </button>
         )}
       </div>
-      {errors.has(b.key) && <p className="field-error">{!b.projectId ? '프로젝트를 골라 주세요' : '금주 실적·차주 계획·기타 중 한 칸 이상 써 주세요'}</p>}
       <div className="block-body">
         <div className="field">
           <span className="field-label">금주 실적</span>
-          <ListEditor aria-label="금주 실적" value={b.done} readOnly={readOnly} placeholder="- 를 치고 띄우면 목록, 탭은 한 단계 안쪽" onChange={(v) => edit(b.key, { done: v })} />
+          <ListEditor aria-label="금주 실적" className={contentCls(b.key)} value={b.done} readOnly={readOnly} placeholder="- 를 치고 띄우면 목록, 탭은 한 단계 안쪽" onChange={(v) => edit(b.key, { done: v })} />
         </div>
         <div className="field">
           <span className="field-label">차주 계획</span>
-          <ListEditor aria-label="차주 계획" value={b.plan} readOnly={readOnly} placeholder="다음 주에 할 일" onChange={(v) => edit(b.key, { plan: v })} />
+          <ListEditor aria-label="차주 계획" className={contentCls(b.key)} value={b.plan} readOnly={readOnly} placeholder="다음 주에 할 일" onChange={(v) => edit(b.key, { plan: v })} />
         </div>
         <div className="field field-etc">
           <span className="field-label">
@@ -318,8 +335,8 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
       </header>
       </div>
 
-      <div className="page-body week-swap" data-dir={dir}>
-      <section data-flip="sheet" data-flip-size className="sheet sheet-bare">
+      <div className="page-body">
+      <section className="sheet sheet-bare">
         {readOnly ? (
           <p className="notice">마감이 지난 주차라 읽기만 할 수 있어요</p>
         ) : (
@@ -361,7 +378,7 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
             }}
             itemClass={(k) => {
               const b = blocks.find((x) => x.key === k)
-              return `card${leaving.has(k) ? ' leaving' : ''}${errors.has(k) ? ' block-error' : ''}${b && dupIds.includes(b.projectId) ? ' block-dup' : ''}`
+              return `card${leaving.has(k) ? ' leaving' : ''}${b && dupIds.includes(b.projectId) ? ' block-dup' : ''}`
             }}
             render={(k, i) => renderCard(blocks.find((x) => x.key === k)!, i)}
             onChange={reorderBlocks}
@@ -392,7 +409,7 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
               disabled={!report}
               onClick={async () => {
                 if (!report) return
-                toast((await copyText(reportText(db, report))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요', 'ok')
+                toast((await copyExcelCell(reportText(db, report))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요', 'ok')
               }}
             >
               엑셀 형식으로 복사
@@ -427,7 +444,7 @@ function WriteForm({ weekId, thisWeek, dir, onWeek: goWeek }: { weekId: string; 
             <>
               <button
                 className="btn btn-main"
-                onClick={async () => toast((await copyText(previewText(blocks, (id) => projectLabel(db, id)))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요')}
+                onClick={async () => toast((await copyExcelCell(previewText(blocks, (id) => projectLabel(db, id)))) ? '엑셀 칸 형식으로 복사했어요' : '복사하지 못했어요')}
               >
                 엑셀 형식으로 복사
               </button>
