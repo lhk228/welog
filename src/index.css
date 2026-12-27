@@ -646,8 +646,6 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 .swap-frame { position: fixed; z-index: 30; overflow: hidden; pointer-events: none; }
 .swap-old { position: absolute !important; margin: 0 !important; max-height: none !important; }
 .swap-old, .swap-old * { animation: none !important; transition: none !important; }
-/* 조회 결과 칸은 바탕이 없어 — 사본이 새 내용을 가리도록 종이 바탕을 깐다 */
-.swap-old.slide-swap { background: var(--paper); }
 /* 새 내용이 옆에서 들어올 때 칸 밖으로 넘친 부분이 가로 스크롤을 만들지 않게 잘라 둔다 */
 .pane-scroll { overflow-x: hidden; }
 .page-body { overflow-x: hidden; }
