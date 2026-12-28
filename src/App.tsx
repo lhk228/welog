@@ -84,7 +84,7 @@ export default function App() {
       <aside className="side">
         <div className="brand">
           <span className="brand-mark">W</span>
-          <span className="brand-name">위로그</span>
+          <span className="brand-name">컨설팅그룹 주간보고</span>
         </div>
         <nav className="nav" aria-label="메뉴">
           {nav.map((n) => (

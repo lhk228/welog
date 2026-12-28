@@ -93,6 +93,10 @@ export function Select<T extends string>({ options, value, onChange, placeholder
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const typed = useRef({ text: '', at: 0 })
+  const drawn = useRef(false)
+  useEffect(() => {
+    drawn.current = true
+  }, [])
   const id = useId()
   const { mounted, shown } = usePresence(open, 300)
   const { style, side } = useAnchored(open, trigger)
@@ -185,7 +189,8 @@ export function Select<T extends string>({ options, value, onChange, placeholder
         onClick={() => (open ? setOpen(false) : show(selectedIndex >= 0 ? selectedIndex : move(-1, 1)))}
         onKeyDown={onKeyDown}
       >
-        <span className={`sel-value${selected ? '' : ' sel-placeholder'}`}>{selected ? selected.label : placeholder}</span>
+        {/* 값이 바뀌면 새 글자가 살짝 떠오르며 바뀐다(처음 그릴 때는 그대로) */}
+        <span key={value} className={`sel-value${selected ? '' : ' sel-placeholder'}${drawn.current ? ' sel-swap' : ''}`}>{selected ? selected.label : placeholder}</span>
         <Chevron />
       </button>
       {mounted &&

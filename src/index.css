@@ -624,9 +624,10 @@ span.sort-handle { display: grid; }
 .chipf { position: relative; height: 34px; }
 .chipf-panel { position: absolute; z-index: 6; top: -6px; left: -8px; right: -8px; box-sizing: border-box; height: 46px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; overflow: hidden; background: var(--paper); border-radius: var(--r-md); interpolate-size: allow-keywords; transition: height 320ms var(--ease-out), box-shadow 260ms var(--ease-out); }
 .chipf.has-more .chipf-panel { padding-right: 52px; }
-.chipf.has-more:hover .chipf-panel, .chipf.has-more:focus-within .chipf-panel { height: auto; box-shadow: var(--shadow-float); }
-.chipf-more { position: absolute; z-index: 7; right: 0; top: 4px; font-size: 12px; font-weight: 700; color: var(--mint-ink); background: var(--mint-tint); border-radius: var(--r-sm); padding: 3px 8px; pointer-events: none; transition: opacity 200ms var(--ease-out); }
-.chipf:hover .chipf-more, .chipf:focus-within .chipf-more { opacity: 0; }
+.chipf.has-more:hover .chipf-panel, .chipf.has-more:focus-within .chipf-panel, .chipf.open .chipf-panel { height: auto; box-shadow: var(--shadow-float); }
+.chipf-more { position: absolute; z-index: 7; top: 3px; height: 24px; padding: 0 8px; border: 0; font-size: 12px; font-weight: 700; color: var(--mint-ink); background: var(--mint-tint); border-radius: var(--r-sm); cursor: pointer; transition: opacity 200ms var(--ease-out), background-color var(--t) var(--ease-out); }
+.chipf-more:focus-visible { outline: none; box-shadow: var(--focus); }
+.chipf:hover .chipf-more, .chipf.open .chipf-more, .chipf:focus-within .chipf-more:not(:focus) { opacity: 0; pointer-events: none; }
 .fchip { flex: none; height: 30px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--navy) 30%, var(--paper)); border-radius: var(--r-sm); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color var(--t) var(--ease-out), color var(--t) var(--ease-out), border-color var(--t) var(--ease-out); }
 .fchip.on { background: var(--navy); border-color: var(--navy); color: var(--paper); cursor: default; }
 .fchip.dim:not(.on) { color: var(--muted); border-style: dashed; }
@@ -683,7 +684,7 @@ input[type='checkbox']:checked:focus { animation: cb-pop 460ms var(--ease-out); 
 }
 
 /* ---- 조회 조건 칸 — 촘촘하게: 칸 높이 32px, 간격 좁게, 칩은 이름표를 옆에 둔 한 줄 ---- */
-.sheet-filters { padding: 12px 20px; }
+.sheet-filters { padding: 12px 24px; }
 .sheet-filters .filters { gap: 8px 10px; }
 .sheet-filters .filter { gap: 3px; }
 .sheet-filters .sel, .sheet-filters .input { height: 32px; }
@@ -700,15 +701,26 @@ input[type='checkbox']:checked:focus { animation: cb-pop 460ms var(--ease-out); 
 @media (hover: hover) and (pointer: fine) { .btn-bare:hover:not(:disabled) { color: var(--navy); background: var(--tint); } }
 
 /* 결과 카드 맨 위 필터 줄 — 박스 없이 아래 내용과 선 하나로만 나눈다 */
-.result-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.result-filters { display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+/* 2·3줄 — 위 칸(1줄)과 같은 틀: 칸 위 작은 이름표, 칸 높이 32px, 아래 선 맞춤 */
+.rf-line { padding-bottom: 0; border-bottom: 0; gap: 8px; }
+.rf-line .filter > span { display: inline-flex; align-items: center; gap: 4px; }
+.rf-ic { flex: none; width: 13px; height: 13px; color: var(--muted); }
+.rf-line .check { height: 32px; }
+.rf-line .fold-all { margin-left: auto; }
 .result-filters .segm { height: 32px; }
-.result-filters .segm-btn { padding: 0 12px; font-size: 13px; }
-.result-filters .filter-chips { flex: 2 1 360px; min-width: 200px; }
-.result-filters .chipf { height: 30px; }
-.result-filters .chipf-panel { height: 42px; right: 0; }
-.result-filters .search { flex: 1 1 220px; min-width: 200px; }
+.result-filters .segm-btn { padding: 0 8px; font-size: 13px; }
+.result-filters .filter-chips { flex: 1 1 380px; }
+.result-filters .filter-chips .chipf { width: 100%; height: 32px; }
+.result-filters .filter .sel { height: 32px; min-width: 92px; font-size: 13px; }
+.result-filters .chipf { height: 32px; }
+.result-filters .chipf-panel { top: -5px; height: 42px; right: 0; }
 .result-filters .input { height: 32px; font-size: 14px; }
-.result-filters .fold-all { width: 28px; height: 32px; }
+.result-filters .fold-all { height: 32px; gap: 6px; padding: 0 10px; font-size: 13px; }
+.fold-all .fa-ic { position: relative; width: 14px; height: 14px; flex: none; }
+.fold-all .fa-ic .ic { inset: 0; width: 14px; height: 14px; }
+/* 위 칸 키워드 — 짧게, 오른쪽 끝에 */
+.sheet-filters .search { flex: 1 1 140px; min-width: 140px; }
 .result-sheet > .hint { margin: -4px 0 -6px; }
 
 /* 필수 칸 비움 강조 — 두께는 그대로 두고 색·바깥 빛만(크기 변화 없음). 빠질 때도 천천히 */
@@ -718,3 +730,88 @@ input[type='checkbox']:checked:focus { animation: cb-pop 460ms var(--ease-out); 
   border-color: var(--danger);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent), 0 0 16px color-mix(in srgb, var(--danger) 30%, transparent);
 }
+
+/* 조회 — 접힌 묶음 머리의 보조 글(프로젝트 수·보고 건수)과 오른쪽 단추 */
+.fold.has-aside { position: relative; }
+.fold.has-aside > .fold-head { padding-right: 48px; }
+.fold-aside { position: absolute; z-index: 1; top: 5px; right: 8px; }
+.fold-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
+/* 프로젝트별 표 — 프로젝트 묶음은 민트 띠 */
+.timeline .fold.proj-fold { border-left-color: var(--main); }
+.timeline .proj-fold > .fold-head[aria-expanded='true'] { background: var(--mint-tint); }
+.timeline .proj-fold .fold-title { color: var(--navy); }
+.rtable-wrap { padding: 10px 0 14px 22px; }
+.rtable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.rtable th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line-strong); }
+.rtable td { vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); line-height: 1.6; }
+.rtable tr.week-first td { border-top: 1px solid var(--line-strong); }
+.rtable tbody tr:first-child td { border-top: 0; }
+.rtable .c-week { width: 96px; font-weight: 700; color: var(--navy); }
+.rtable .c-week .tl-range { display: block; margin: 0; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.rtable .c-who { width: 84px; font-weight: 600; }
+.rtable .c-who .faint { display: block; font-size: 11px; font-weight: 400; }
+.rtable .c-etc { width: 20%; }
+.rtable .lines { margin: 0; }
+/* 아이콘이 붙은 세그먼트 칸 — 아이콘과 글자를 한 줄로 */
+.segm-btn:has(.ic) { display: inline-flex; align-items: center; gap: 6px; }
+.segm-btn .ic { width: 14px; height: 14px; flex: none; }
+
+/* 조회 필터 이름표 옆 가는 선 — 이름표 글자 오른쪽에서 묶음 끝까지, 글자 가운데 높이 */
+:is(.sheet-filters, .result-filters) .filter > :is(span, label):first-child { display: flex; align-items: center; gap: 4px; }
+:is(.sheet-filters, .result-filters) .filter > :is(span, label):first-child::after { content: ''; flex: 1; min-width: 12px; height: 1px; margin-left: 6px; background: var(--line); }
+.sheet-filters .stepper-label { min-width: 112px; }
+.sel-swap { animation: fade-up 220ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .sel-swap { animation: fade-in 160ms ease-out; } }
+
+/* 거르기를 바꿀 때 빠지는 항목의 사본 — 결과 칸 안 옛 자리에 잠깐 남아 빠진다 */
+.result-sheet > .slide-swap { position: relative; }
+/* 없어지는 칸 사본 — 옛 자리(목록 안)에 그대로 서서 높이만 접힌다. 글자층은 바닥 투명도 */
+.item-ghost { overflow: hidden; pointer-events: none; }
+.item-ghost, .item-ghost * { animation: none !important; transition: none !important; }
+.item-ghost :is(.fold-title > :not(.chip), .collapse-inner, .missing-names), .item-ghost.faint { opacity: 0.35; }
+
+/* 보고 조회 — 조건부(위 카드 + 결과 카드 머리)는 위에 서 있고 결과 내용만 스크롤. 머리와 몸은 한 장의 카드처럼 이어 붙는다 */
+.browse .page-top { position: relative; z-index: 5; gap: 16px; padding-bottom: 0; }
+.browse .result-head { gap: 0; padding-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
+.browse .page-body { padding-top: 0; }
+.browse .result-sheet { padding-top: 16px; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+
+/* ───────── 스크롤 칸 위아래 흐림 띠 — 마에스트로 scroll-fade(스크롤 위치로 움직이는 애니메이션, 스크립트 없음)를 옮긴 것 ─────────
+   어두운 그림자 대신 바탕색 띠: 칸 위·아래 끝에서 내용이 바탕색으로 스르르 흐려지며 사라진다(어두우면 더러워 보임).
+   내용이 위 고정부 아래로 숨기 시작하면 위 경계에, 아래에 더 볼 내용이 있으면 아래 끝에.
+   처음·끝 32px 스크롤 동안 서서히 차오르고 빠진다 — 스크롤 위치를 그대로 따라가 관성 스크롤 중에도 끊기지 않는다.
+   넘치지 않는 칸은 스크롤 타임라인이 꺼져 그림자도 없다. 지원하지 않는 브라우저는 그림자 없이 그대로 */
+@property --sh-top { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --sh-bot { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes sh-top { from { --sh-top: 0; } to { --sh-top: 1; } }
+@keyframes sh-bot { from { --sh-bot: 1; } to { --sh-bot: 0; } }
+@supports (animation-timeline: scroll()) {
+  /* 칸 안쪽 여백만큼 바깥으로 — 그림자가 칸의 실제 위·아래 끝에 붙게 */
+  .page-body:not(.panes) { --sh-gap: 18px; --sh-pt: 2px; --sh-pb: 56px; --sh-color: var(--bg); }
+  .page-body:not(.panes):first-child { --sh-pt: 32px; }
+  .browse .page-body { --sh-pt: 0px; --sh-color: var(--paper); }
+  .page-body.ds { --sh-gap: 0px; }
+  .pane-scroll { --sh-gap: 14px; --sh-pt: 16px; --sh-pb: 22px; --sh-color: var(--paper); }
+  .page-body:not(.panes), .pane-scroll {
+    animation: sh-top linear both, sh-bot linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 32px, calc(100% - 32px) 100%;
+  }
+  .page-body:not(.panes)::before, .pane-scroll::before,
+  .page-body:not(.panes)::after, .pane-scroll::after {
+    content: ''; position: sticky; z-index: 4; display: block; flex: none; height: 28px; pointer-events: none;
+    transition: opacity 200ms var(--ease-out);
+  }
+  .page-body:not(.panes)::before, .pane-scroll::before {
+    top: calc(-1 * var(--sh-pt)); margin-bottom: calc(-28px - var(--sh-gap));
+    background: linear-gradient(to bottom, var(--sh-color), color-mix(in srgb, var(--sh-color) 0%, transparent));
+    opacity: var(--sh-top);
+  }
+  .page-body:not(.panes)::after, .pane-scroll::after {
+    bottom: calc(-1 * var(--sh-pb)); order: 999; margin-top: calc(-28px - var(--sh-gap));
+    background: linear-gradient(to top, var(--sh-color), color-mix(in srgb, var(--sh-color) 0%, transparent));
+    opacity: var(--sh-bot);
+  }
+}
+@media (prefers-reduced-motion: reduce) { .page-body::before, .page-body::after, .pane-scroll::before, .pane-scroll::after { transition: none; } }
+.fold-text { display: inline-flex; align-items: baseline; gap: 6px; }

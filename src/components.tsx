@@ -27,10 +27,12 @@ export function useFoldState(defaultOpen: boolean) {
   return [open, setOpen] as const
 }
 
-export function Fold({ head, children, defaultOpen = false }: { head: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+export function Fold({ head, children, defaultOpen = false, aside, className = '', flipKey }: { head: ReactNode; children: ReactNode; defaultOpen?: boolean; aside?: ReactNode; className?: string; flipKey?: string }) {
   const [open, setOpen] = useFoldState(defaultOpen)
   return (
-    <div className="fold">
+    <div className={`fold${aside ? ' has-aside' : ''}${className ? ` ${className}` : ''}`} data-k={flipKey}>
+      {/* 머리 오른쪽 단추(복사 등)는 접기 단추 밖에 둔다 — 단추 안에 단추를 넣지 않게 */}
+      {aside && <div className="fold-aside">{aside}</div>}
       <button className="fold-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className={`caret${open ? ' open' : ''}`}>
           <ChevronRight />
@@ -103,6 +105,13 @@ function Lines({ items, all, q }: { items: ReportItem[]; all: ReportItem[]; q: s
       })}
     </ul>
   )
+}
+
+/** 한 보고에서 한 프로젝트·한 갈래(실적·계획·기타)의 줄 — 표 칸에 쓴다 */
+export function KindLines({ db, report, pid, kind, q = '' }: { db: Db; report: Report; pid: string; kind: 'done' | 'plan' | 'etc'; q?: string }) {
+  const all = itemsOf(db, report.id)
+  const top = all.filter((i) => i.projectId === pid && i.kind === kind && !i.parentItemId)
+  return top.length ? <Lines items={top} all={all} q={q} /> : <span className="faint">-</span>
 }
 
 /** 한 사람의 한 주 보고 — 프로젝트마다 실적·계획 */

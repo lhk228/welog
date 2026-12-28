@@ -4,7 +4,7 @@
 // 도착하면 살짝 출렁이며 자리를 잡는다. 흐림·문턱 필터는 표시 층에만 걸고(글자 층은 따로라 흐려지지 않는다),
 // 세기를 0에서 서서히 올렸다 도착할 때 0까지 서서히 내린다 — 필터가 붙고 떨어질 때 모서리가 둥글다 각지게 뚝 바뀌지 않도록.
 // 움직임 줄이기 설정이면 효과 없이 바로 옮긴다.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 const GOO_MS = 620
 const DROP_MS = 560
@@ -47,7 +47,7 @@ function gooFilter(id: string) {
 
 interface Props<T extends string> {
   value: T
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T; label: string; icon?: ReactNode }[]
   onChange: (v: T) => void
   'aria-label': string
   size?: 'sm'
@@ -200,6 +200,7 @@ export function Segmented<T extends string>({ value, options, onChange, size, cl
               e.preventDefault()
             }}
           >
+            {o.icon}
             {o.label}
           </button>
         )

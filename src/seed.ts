@@ -141,7 +141,7 @@ export function makeSeed(): Db {
     ],
     projects: [
       { id: 'p_logi', client: '한빛물류공사', name: '스마트물류 관제 플랫폼 구축', shortName: '물류관제', orgId: TEAM, startDate: '2026-09-01', endDate: '2027-03-31', status: 'active', isCommon: false },
-      { id: 'p_welog', client: '사내', name: '업무보고 서비스 위로그', shortName: '위로그', orgId: TEAM, startDate: '2026-12-01', endDate: null, status: 'active', isCommon: false },
+      { id: 'p_welog', client: '사내', name: '컨설팅그룹 주간보고', shortName: '주간보고', orgId: TEAM, startDate: '2026-12-01', endDate: null, status: 'active', isCommon: false },
       { id: 'p_bot', client: '누리시민센터', name: '민원 상담 챗봇 고도화', shortName: '상담챗봇', orgId: TEAM, startDate: '2026-07-01', endDate: '2027-02-28', status: 'active', isCommon: false },
       { id: 'p_doc', client: '한빛기록원', name: '문서 자동분류 시범 구축', shortName: '문서분류', orgId: TEAM, startDate: '2026-11-01', endDate: '2027-01-31', status: 'active', isCommon: false },
       { id: 'p_old', client: '한빛데이터진흥원', name: '2026 상반기 데이터 정비', shortName: '데이터정비', orgId: TEAM, startDate: '2026-01-05', endDate: '2026-06-30', status: 'closed', isCommon: false },
