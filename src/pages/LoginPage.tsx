@@ -13,7 +13,7 @@ export default function LoginPage({ onLogin }: { onLogin: (userId: string) => vo
           <>
             <div className="brand login-brand">
               <span className="brand-mark">W</span>
-              <span className="brand-name">컨설팅그룹 주간보고</span>
+              <span className="brand-name">서비스사업부 주간보고</span>
             </div>
             <h1 className="login-title">주간업무보고 관리 서비스</h1>
             <p className="login-desc">시연용 시제품이에요. 예시 계정을 골라 들어가요</p>
@@ -23,7 +23,7 @@ export default function LoginPage({ onLogin }: { onLogin: (userId: string) => vo
           </>
         ) : (
           <>
-            <h1 className="login-title">컨설팅그룹 주간보고에 로그인할 계정</h1>
+            <h1 className="login-title">서비스사업부 주간보고에 로그인할 계정</h1>
             <p className="login-desc">역할에 따라 보이는 메뉴가 달라요</p>
             <ul className="account-list">
               {db.users.map((u) => {

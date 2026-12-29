@@ -170,7 +170,7 @@ export default function DesignPage() {
             onChange={setPick}
             options={[
               { value: 'a', label: '[한빛물류공사] 스마트물류 관제 플랫폼 구축' },
-              { value: 'b', label: '[사내] 컨설팅그룹 주간보고' },
+              { value: 'b', label: '[사내] 서비스사업부 주간보고' },
               { value: 'c', label: '공통 업무', description: '과제가 아닌 일' },
             ]}
           />

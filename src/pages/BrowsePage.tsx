@@ -1,7 +1,7 @@
 // 5-2 조회 — 제출된 보고를 최신 주차부터 내려가는 목록(기본) 또는 프로젝트별 표로 본다. 두 보기는 같은 데이터·같은 필터
 // (기간·키워드·정렬·파트·사람·프로젝트 칩)를 쓰고, 사람·프로젝트 묶음은 접힌 채 시작한다. 기본 기간은 이번 달, '주별'이면 한 주씩. 필터는 주소에 남는다.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Report } from '../types'
+import type { Report, User } from '../types'
 import { itemsOf, orgName, scopeOf, teamOf, userName, useStore, visibleUsers } from '../store'
 import { copyExcelCell, reportText } from '../rollup'
 import { useRoute } from '../route'
@@ -373,7 +373,7 @@ function WeekBlock({ w, meta, children }: { w: string; meta?: React.ReactNode; c
 }
 
 /** 최신순 목록 — 최신 주차부터 주 띠, 그 아래 사람마다 접힌 보고 */
-function ListView({ reports, shown, weekList, people, isLead, pid, q }: { reports: Report[]; shown: Report[]; weekList: string[]; people: { id: string; name: string }[]; isLead: boolean; pid?: string; q: string }) {
+function ListView({ reports, shown, weekList, people, isLead, pid, q }: { reports: Report[]; shown: Report[]; weekList: string[]; people: User[]; isLead: boolean; pid?: string; q: string }) {
   const { db } = useStore()
   const toast = useToast()
   return (
@@ -381,7 +381,9 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
       {weekList.map((w) => {
         const submitted = reports.filter((r) => r.weekId === w && people.some((u) => u.id === r.userId))
         const list = shown.filter((r) => r.weekId === w)
-        const missing = people.filter((u) => !submitted.some((r) => r.userId === u.id))
+        // 그룹장이면서 작성자인 사람은 그 주 보고를 쓴 경우에만 분모·미제출에 든다
+        const roster = people.filter((u) => !u.roles.includes('groupLead') || submitted.some((r) => r.userId === u.id))
+        const missing = roster.filter((u) => !submitted.some((r) => r.userId === u.id))
         return (
           <WeekBlock
             key={w}
@@ -390,7 +392,7 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
               <span className="meta">
                 {isLead ? (
                   <>
-                    제출 <RollingNumber value={submitted.length} />/<RollingNumber value={people.length} />명
+                    제출 <RollingNumber value={submitted.length} />/<RollingNumber value={roster.length} />명
                   </>
                 ) : (
                   `${list.length}건`

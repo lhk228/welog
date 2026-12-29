@@ -51,8 +51,9 @@ function entriesOf(db: Db, r: Report): Entry[] {
 export function collect(db: Db, orgId: string, weekId: string): Collected {
   const orgs = new Set(orgTree(db, orgId))
   const reports = db.reports.filter((r) => r.weekId === weekId && r.status === 'submitted' && orgs.has(r.orgId))
-  const members = membersOf(db, orgId)
   const done = new Set(reports.map((r) => r.userId))
+  // 그룹장이면서 작성자인 사람은 그 주 보고를 쓴 경우에만 분모·미제출에 든다
+  const members = membersOf(db, orgId).filter((u) => !u.roles.includes('groupLead') || done.has(u.id))
   const missing = members.filter((u) => !done.has(u.id))
   return { reports, members, missing, entries: reports.flatMap((r) => entriesOf(db, r)) }
 }

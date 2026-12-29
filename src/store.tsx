@@ -7,10 +7,16 @@ import { makeSeed } from './seed'
 const KEY = 'welog-poc-v4'
 const USER_KEY = 'welog-poc-user-v3'
 
+// 이미 저장된 데이터 이전 — 그룹장(이사)도 보고를 쓰도록 작성자 역할을 더한다. 다른 사람 보고는 그대로 둔다
+function migrate(db: Db): Db {
+  if (!db.users.some((u) => u.roles.includes('groupLead') && !u.roles.includes('writer'))) return db
+  return { ...db, users: db.users.map((u) => (u.roles.includes('groupLead') && !u.roles.includes('writer') ? { ...u, roles: [...u.roles, 'writer'] } : u)) }
+}
+
 function load(): Db {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as Db
+    if (raw) return migrate(JSON.parse(raw) as Db)
   } catch {
     /* 깨진 값이면 예시 데이터로 */
   }
@@ -84,7 +90,7 @@ export function orgTree(db: Db, orgId: string): string[] {
   return [orgId, ...kids]
 }
 
-/** 조직에 지금 소속된 작성자들 (조직장 본인 포함, 그룹장은 그룹 보고를 쓰지 않으니 팀만) */
+/** 조직에 지금 소속된 작성자들 (조직장 본인 포함). 그룹장은 작성자 역할을 함께 가져 여기에 든다 — 취합·조회의 분모에는 그 주 보고를 쓴 경우만 센다(rollup.ts collect, BrowsePage ListView) */
 export function membersOf(db: Db, orgId: string): User[] {
   const ids = new Set(orgTree(db, orgId))
   return db.users.filter((u) => u.active && u.roles.includes('writer') && db.memberships.some((m) => m.userId === u.id && !m.endDate && ids.has(m.orgId)))
