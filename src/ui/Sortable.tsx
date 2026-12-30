@@ -11,9 +11,11 @@ interface Props {
   /** 목록·줄에 덧붙일 클래스 (카드 모양 등) */
   className?: string
   itemClass?: (id: string) => string
+  /** false 면 손잡이를 탭 순서에서 뺀다(마우스로는 그대로 쓴다) */
+  handleTabbable?: boolean
 }
 
-export function Sortable({ ids, onChange, render, label, className = '', itemClass }: Props) {
+export function Sortable({ ids, onChange, render, label, className = '', itemClass, handleTabbable = true }: Props) {
   const box = useRef<HTMLOListElement>(null)
   const rects = useRef(new Map<string, number>())
   const [dragging, setDragging] = useState<string | null>(null)
@@ -47,12 +49,12 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
         it.style.transition = 'none'
         it.style.transform = `translateY(${prev - now}px)`
         requestAnimationFrame(() => {
-          it.style.transition = 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)'
+          it.style.transition = 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1)'
           it.style.transform = ''
           // 끝나면 줄에 붙여 둔 전환을 떼어, 삭제·강조 같은 스타일 전환이 가려지지 않게 한다
           window.setTimeout(() => {
             if (!it.style.transform) it.style.transition = ''
-          }, 300)
+          }, 450)
         })
       }
       // 새로 생긴 줄 — 높이 0에서 펼쳐지며 나타나고, 아래 내용은 그만큼 부드럽게 밀려 내려간다 (처음 그릴 때는 제외)
@@ -75,7 +77,7 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
   const grow = (it: HTMLElement) => {
     it.dataset.grown = '1'
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      it.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+      it.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' })
       return
     }
     const h = it.offsetHeight
@@ -115,7 +117,7 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     if (!el) return
     drag.current = { sid, grab: e.clientY - el.getBoundingClientRect().top, y: e.clientY }
     // 끄는 동안은 위치를 바로바로 따라가게 — 위치 전환을 끄고 그림자·크기만 부드럽게
-    el.style.transition = 'box-shadow 200ms ease-out, border-color 200ms ease-out, scale 200ms ease-out'
+    el.style.transition = 'box-shadow 360ms ease-out, border-color 360ms ease-out, scale 360ms ease-out'
     setDragging(sid)
   }
 
@@ -156,13 +158,13 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
     const el = itemOf(d.sid)
     if (el) {
       el.dataset.settling = '1'
-      el.style.transition = 'transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out, scale 200ms ease-out'
+      el.style.transition = 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 360ms ease-out, scale 360ms ease-out'
       el.style.transform = ''
       window.setTimeout(() => {
         delete el.dataset.settling
         el.style.transition = ''
         rects.current.set(d.sid, el.getBoundingClientRect().top)
-      }, 260)
+      }, 450)
     }
     setDragging(null)
   }
@@ -172,9 +174,11 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
       <ol ref={box} className={`sortable ${className}`} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         {ids.map((sid, i) => (
           <li key={sid} data-sort-id={sid} className={`sort-item${dragging === sid ? ' lifted' : ''} ${itemClass?.(sid) ?? ''}`}>
+            <div className="sort-body">{render(sid, i)}</div>
             <button
               type="button"
               className="sort-handle"
+              tabIndex={handleTabbable ? undefined : -1}
               aria-label={`${label(sid)} 순서 옮기기, 위아래 화살표로 옮겨요`}
               onPointerDown={(e) => onPointerDown(e, sid)}
               onKeyDown={(e) => {
@@ -189,7 +193,6 @@ export function Sortable({ ids, onChange, render, label, className = '', itemCla
                 <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
               </svg>
             </button>
-            <div className="sort-body">{render(sid, i)}</div>
           </li>
         ))}
       </ol>

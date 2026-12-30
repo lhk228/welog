@@ -1,7 +1,7 @@
 // 취합 — 제출된 보고를 모으고 상위 보고용 텍스트를 만든다.
 // 텍스트는 지금 엑셀 칸 형식을 따른다: [금주실적]·[차주계획]·[기타] 구획, '1. [발주처] 사업명', '   - 세부'. 기획서 6장.
-import type { Db, GroupBy, ItemKind, Report, ReportItem, User } from './types'
-import { itemsOf, membersOf, orgName, orgTree, projectLabel, projectOrder, userName } from './store'
+import type { Db, GroupBy, ItemKind, Person, Report, ReportItem, User } from './types'
+import { itemsOf, orgName, projectLabel, projectOrder, userName } from './store'
 import { weekLabel } from './week'
 import { depthOf, excelLine } from './listText'
 
@@ -16,8 +16,8 @@ export interface Entry {
 
 export interface Collected {
   reports: Report[]
-  members: User[]
-  missing: User[]
+  members: Person[]
+  missing: Person[]
   entries: Entry[]
 }
 
@@ -48,19 +48,9 @@ function entriesOf(db: Db, r: Report): Entry[] {
   return items.filter((i) => !i.parentItemId).map((it) => ({ item: it, children: descendants(items, it.id), userId: r.userId }))
 }
 
-export function collect(db: Db, orgId: string, weekId: string): Collected {
-  const orgs = new Set(orgTree(db, orgId))
-  const reports = db.reports.filter((r) => r.weekId === weekId && r.status === 'submitted' && orgs.has(r.orgId))
-  const done = new Set(reports.map((r) => r.userId))
-  // 그룹장이면서 작성자인 사람은 그 주 보고를 쓴 경우에만 분모·미제출에 든다
-  const members = membersOf(db, orgId).filter((u) => !u.roles.includes('groupLead') || done.has(u.id))
-  const missing = members.filter((u) => !done.has(u.id))
+/** 서버가 모아 준 보고를 줄 단위로 편다. 제출 현황에 누구를 셀지도 서버가 정한다 */
+export function collect(db: Db, { reports, members, missing }: Omit<Collected, 'entries'>): Collected {
   return { reports, members, missing, entries: reports.flatMap((r) => entriesOf(db, r)) }
-}
-
-/** 원본이 취합 저장 뒤 바뀌었는지 */
-export function changedSince(c: Collected, savedAt: string) {
-  return c.reports.some((r) => r.updatedAt > savedAt)
 }
 
 function personLabel(db: Db, userId: string) {
@@ -99,9 +89,9 @@ export function mergedOrder(db: Db, first: string[] = []) {
 }
 
 /** 한 사람의 한 주 보고를 엑셀 칸에 쓰던 모양 그대로 — 병행 기간에 엑셀에 붙여 넣을 수 있게 */
-export function reportText(db: Db, report: Report) {
+export function reportText(db: Db, report: Report, onlyProjects?: string[]) {
   const order = reportOrder(db, report)
-  const entries = entriesOf(db, report)
+  const entries = entriesOf(db, report).filter((e) => !onlyProjects?.length || onlyProjects.includes(e.item.projectId))
   const lines: string[] = []
   for (const k of KINDS) {
     const list = entries.filter((e) => e.item.kind === k.kind)

@@ -4,6 +4,7 @@ import { itemsOf } from './store'
 import { reportOrder } from './rollup'
 import { ProjectName } from './ui/ProjectName'
 import { ChevronRight } from './ui/Icons'
+import type { LoadState } from './useLoad'
 
 /** 높이가 부드럽게 열리고 닫히는 접기 */
 export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
@@ -50,6 +51,27 @@ export function Empty({ title, desc, action }: { title: string; desc?: string; a
       <p className="empty-title">{title}</p>
       {desc && <p className="empty-desc">{desc}</p>}
       {action}
+    </div>
+  )
+}
+
+/** 서버에서 받는 동안과 받지 못했을 때 자리를 채운다 */
+export function LoadNotice({ state, onRetry }: { state: LoadState; onRetry: () => void }) {
+  if (state.status === 'error')
+    return (
+      <Empty
+        title="불러오지 못했어요"
+        desc={state.message}
+        action={
+          <button className="btn btn-sub" onClick={onRetry}>
+            다시 시도
+          </button>
+        }
+      />
+    )
+  return (
+    <div role="status">
+      <Empty title="불러오는 중이에요" />
     </div>
   )
 }
@@ -115,17 +137,17 @@ export function KindLines({ db, report, pid, kind, q = '' }: { db: Db; report: R
 }
 
 /** 한 사람의 한 주 보고 — 프로젝트마다 실적·계획 */
-export function ReportBody({ db, report, onlyProject, q = '' }: { db: Db; report: Report; onlyProject?: string; q?: string }) {
+export function ReportBody({ db, report, onlyProjects, q = '' }: { db: Db; report: Report; onlyProjects?: string[]; q?: string }) {
   const all = itemsOf(db, report.id)
   const order = reportOrder(db, report)
-  const pids = [...new Set(all.map((i) => i.projectId))].filter((p) => !onlyProject || p === onlyProject).sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99))
+  const pids = [...new Set(all.map((i) => i.projectId))].filter((p) => !onlyProjects?.length || onlyProjects.includes(p)).sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99))
   return (
     <div className="report-body">
       {pids.map((pid) => {
         const top = (kind: 'done' | 'plan' | 'etc') => all.filter((i) => i.projectId === pid && i.kind === kind && !i.parentItemId)
         return (
           <div key={pid} className="proj-group">
-            {!onlyProject && (
+            {onlyProjects?.length !== 1 && (
               <p className="proj-name">
                 <ProjectName id={pid} />
               </p>

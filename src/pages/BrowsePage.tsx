@@ -1,14 +1,16 @@
 // 5-2 조회 — 제출된 보고를 최신 주차부터 내려가는 목록(기본) 또는 프로젝트별 표로 본다. 두 보기는 같은 데이터·같은 필터
-// (기간·키워드·정렬·파트·사람·프로젝트 칩)를 쓰고, 사람·프로젝트 묶음은 접힌 채 시작한다. 기본 기간은 이번 달, '주별'이면 한 주씩. 필터는 주소에 남는다.
+// (기간·키워드·정렬·파트·사람·프로젝트 칩)를 쓰고, 사람·프로젝트 묶음은 접힌 채 시작한다. 기본 기간은 이번 주, '월별'이면 한 달씩. 필터는 주소에 남는다.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Report, User } from '../types'
-import { itemsOf, orgName, scopeOf, teamOf, userName, useStore, visibleUsers } from '../store'
+import type { Person, Report } from '../types'
+import { itemsOf, orgName, orgTree, teamOf, userName, useStore } from '../store'
 import { copyExcelCell, reportText } from '../rollup'
 import { useRoute } from '../route'
 import { useToast } from '../toast'
-import { Collapse, Empty, Fold, FoldAll, KindLines, ReportBody, matchesAll, useFoldState } from '../components'
+import { useLoad } from '../useLoad'
+import { Collapse, Empty, Fold, FoldAll, KindLines, LoadNotice, ReportBody, matchesAll, useFoldState } from '../components'
 import { ProjectName } from '../ui/ProjectName'
 import { ChipFilter } from '../ui/ChipFilter'
+import { Combobox } from '../ui/Combobox'
 import { IN_DELAY, swipeBack } from '../swipe'
 import { staggerIn } from '../stagger'
 import { SWITCH_DIM_MS, captureItems, dimText, playItems, reducedMotion } from '../itemflip'
@@ -16,7 +18,8 @@ import { Select } from '../ui/Select'
 import { Segmented } from '../ui/Segmented'
 import { RollingNumber } from '../ui/RollingNumber'
 import { currentWeekId, monthOf, recentMonths, shiftWeek, weekShort, weeksOfMonth } from '../week'
-import { ChevronLeft, ChevronRight, CollapseAll, Copy, ExpandAll, FolderIcon, ListIcon, PeopleIcon, SortNewIcon, SortOldIcon, TableIcon, TeamIcon } from '../ui/Icons'
+import { ChevronLeft, ChevronRight, Copy, ExpandAll, FolderIcon, ListIcon, PeopleIcon, SortNewIcon, SortOldIcon, TableIcon, TeamIcon } from '../ui/Icons'
+import { SwapLabel } from '../ui/SwapLabel'
 
 // 보기 — 최신 주차부터 내려가는 목록(기본)과 프로젝트별 표. 두 보기는 같은 데이터·같은 필터를 쓴다
 const DISPLAYS = [
@@ -37,14 +40,12 @@ const VIEWS = [
 ] as const
 
 export default function BrowsePage() {
-  const { db, me } = useStore()
+  const { db, scope, canSeeMissing, people: visible, loadReports } = useStore()
   const { params, setParams } = useRoute()
-  const scope = scopeOf(db, me)
-  const isLead = scope.kind === 'org'
 
   const display: Display = params.get('show') === 'table' ? 'table' : 'list'
-  // 기본은 이번 달 — 최신 주차부터 차례로 내려간다. 한 주만 볼 때는 '주별'
-  const view = params.get('view') === 'week' ? 'week' : 'month'
+  // 기본은 이번 주 — 한 주씩 넘겨 본다. '월별'이면 그 달의 최신 주차부터 차례로 내려간다
+  const view = params.get('view') === 'month' ? 'month' : 'week'
   // 고를 수 있는 기간 — 최근 18개월(해가 바뀌어도 지난해를 고를 수 있게)
   const months = recentMonths(18)
   const thisWeek = currentWeekId()
@@ -56,6 +57,13 @@ export default function BrowsePage() {
   // 한 주씩 볼 때는 그 주 하나, 월별로 볼 때는 그 달의 최신 주차부터
   const sort: 'new' | 'old' = params.get('sort') === 'old' ? 'old' : 'new'
   const weekList = view === 'week' ? [week] : sort === 'old' ? [...weeksOfMonth(month)].reverse() : weeksOfMonth(month)
+  // 기간 단위로 받아 두고, 사람·프로젝트·키워드는 받은 것 안에서 바로 거른다
+  const [weekFrom, weekTo] = [[...weekList].sort()[0], [...weekList].sort().at(-1)!]
+  const [missing, setMissing] = useState<Record<string, Person[]>>({})
+  const { state: load, retry } = useLoad(`${weekFrom}|${weekTo}`, async () => {
+    const got = await loadReports(weekFrom, weekTo)
+    setMissing((m) => ({ ...m, ...got }))
+  })
   const year = month.slice(0, 4)
   const years = [...new Set(months.map((m) => m.slice(0, 4)))]
   const withClosed = params.get('closed') === '1'
@@ -72,30 +80,36 @@ export default function BrowsePage() {
   // 모두 펼치기·모두 접기 — 기본은 사람·프로젝트 묶음이 접힌 채(주 띠만 열림)
   const [foldAll, setFoldAll] = useState({ open: false, v: 0 })
 
-  const teams = scope.kind === 'org' ? db.orgs.filter((o) => o.parentId === scope.orgId) : []
-  const people = visibleUsers(db, me).filter((u) => !teamFilter || teamOf(db, u.id)?.id === teamFilter)
+  const teams = scope.orgId ? db.orgs.filter((o) => o.parentId === scope.orgId) : []
+  const people = visible.filter((u) => !teamFilter || teamOf(db, u.id)?.id === teamFilter)
   // 'all' 이면 모든 사람
   const userId = params.get('user') && people.some((u) => u.id === params.get('user')) ? params.get('user')! : 'all'
   const projects = db.projects.filter((p) => withClosed || p.status === 'active')
   // 'all' 이면 모든 프로젝트
-  const projectId = params.get('project') ?? 'all'
+  // 주소에는 쉼표로 이어 담는다(project=a,b). 목록에 없는 것(종료 숨김 등)은 걸러서 본다
+  const projectIds = (params.get('project') ?? '').split(',').filter((id) => projects.some((p) => p.id === id))
+  const projectKey = projectIds.join(',')
 
-  const peopleIds = new Set(people.map((u) => u.id))
   const inMonth = new Set(weekList)
-  const reports = db.reports.filter((r) => r.status === 'submitted' && peopleIds.has(r.userId) && inMonth.has(r.weekId))
-  const hasHit = (r: Report, pid?: string) =>
+  // 볼 수 있는 보고만 서버가 준다. 파트는 작성 당시 소속으로 거른다
+  const teamOrgs = teamFilter ? new Set(orgTree(db, teamFilter)) : null
+  const reports = db.reports.filter((r) => r.status === 'submitted' && inMonth.has(r.weekId) && (!teamOrgs || teamOrgs.has(r.orgId)))
+  const peopleIds = new Set(people.map((u) => u.id))
+  /** 고른 파트·사람 가운데 그 주에 내지 않은 사람. 그룹장 겸 작성자는 서버가 빼고 준다 */
+  const missingOf = (w: string) => (missing[w] ?? []).filter((u) => (!teamFilter || peopleIds.has(u.id)) && (userId === 'all' || u.id === userId))
+  const hasHit = (r: Report, pids: string[]) =>
     !q ||
     matchesAll(
       itemsOf(db, r.id)
-        .filter((i) => !pid || i.projectId === pid)
+        .filter((i) => !pids.length || pids.includes(i.projectId))
         .map((i) => i.content)
         .join('\n'),
       q,
     )
 
   // 두 보기가 함께 쓰는 거르기 — 사람·프로젝트 칩과 키워드
-  const pid = projectId === 'all' ? undefined : projectId
-  const shown = reports.filter((r) => (userId === 'all' || r.userId === userId) && (!pid || itemsOf(db, r.id).some((i) => i.projectId === pid)) && hasHit(r, pid))
+  const pids = projectIds
+  const shown = reports.filter((r) => (userId === 'all' || r.userId === userId) && (!pids.length || itemsOf(db, r.id).some((i) => pids.includes(i.projectId))) && hasHit(r, pids))
 
   const clearSearch = () => {
     setDraftQ('')
@@ -103,7 +117,7 @@ export default function BrowsePage() {
   }
   const reset = () => {
     setDraftQ('')
-    setParams({ month: undefined, q: undefined, team: undefined, closed: undefined })
+    setParams({ month: undefined, q: undefined, team: undefined, closed: undefined, project: undefined })
   }
 
   // 기간(주·월·해)을 바꿀 때는 결과 카드 안에서만 블러 페이드 전환(아틀라스 125를 줄인 것) — 이때는 다른 미끄러짐을 쓰지 않는다
@@ -137,9 +151,9 @@ export default function BrowsePage() {
       options={VIEWS}
       // 주별로 바꾸면 고른 달 안의 주(이번 달이면 이번 주, 지난달이면 그 달 마지막 주)부터 넘긴다
       onChange={(v) => {
-        if (v === 'month') return setParams({ view: undefined, month: monthOf(week) })
+        if (v === 'month') return setParams({ view: 'month', month: monthOf(week), week: undefined })
         const w = weeksOfMonth(month)[0]
-        setParams({ view: 'week', month: undefined, week: w && w !== thisWeek ? w : undefined })
+        setParams({ view: undefined, month: undefined, week: w && w !== thisWeek ? w : undefined })
       }}
     />
   )
@@ -155,7 +169,7 @@ export default function BrowsePage() {
 
   // 순차 등장(아틀라스 120) — 처음 열 때와 보기·조건이 바뀔 때 목록 요소가 하나씩 차례로. 기간 전환이면 옛 사본이 빠진 뒤 시작
   // 결과 칸을 새로 그리는 열쇠는 보기·정렬·기간만 — 칩·파트·종료 포함은 칸을 두고 항목만 바꾼다(itemflip)
-  const navKey = [display, sort, view, view === 'week' ? week : month].join('|')
+  const navKey = [display, sort, view, view === 'week' ? week : month, load.status].join('|')
   const last = useRef(navKey)
   const stagger = useRef<number | null>(0)
   if (last.current !== navKey) {
@@ -186,7 +200,7 @@ export default function BrowsePage() {
     }, SWITCH_DIM_MS)
   }
   useEffect(() => () => clearTimeout(pending.current.timer), [])
-  const filterKey = [userId, projectId, teamFilter, withClosed].join('|')
+  const filterKey = [userId, projectKey, teamFilter, withClosed].join('|')
   useLayoutEffect(() => {
     const snap = flipSnap.current
     flipSnap.current = null
@@ -216,14 +230,14 @@ export default function BrowsePage() {
               <Select aria-label="월" value={month} options={months.filter((m) => m.startsWith(year)).map((m) => ({ value: m, label: `${Number(m.slice(5))}월` }))} onChange={pickMonth} />
               {view === 'week' && (
                 <div className="stepper" role="group" aria-label="주 넘기기">
-                  <button type="button" className="btn btn-sub2 btn-icon" aria-label="이전 주" disabled={week <= firstWeek} onClick={() => stepWeek(-1)}>
+                  <button type="button" className="btn btn-sub btn-icon" aria-label="이전 주" disabled={week <= firstWeek} onClick={() => stepWeek(-1)}>
                     <ChevronLeft />
                   </button>
                   <span className="stepper-label" aria-live="polite">
                     {ws.nth}
                     <span className="stepper-sub">{ws.range}</span>
                   </span>
-                  <button type="button" className="btn btn-sub2 btn-icon" aria-label="다음 주" disabled={week >= thisWeek} onClick={() => stepWeek(1)}>
+                  <button type="button" className="btn btn-sub btn-icon" aria-label="다음 주" disabled={week >= thisWeek} onClick={() => stepWeek(1)}>
                     <ChevronRight />
                   </button>
                 </div>
@@ -236,7 +250,7 @@ export default function BrowsePage() {
             <div className="search-row">
               <input id="kw" className="input" type="search" value={draftQ} placeholder="띄어 쓰면 모두 포함" onChange={(e) => setDraftQ(e.target.value)} />
               {draftQ && (
-                <button type="button" className="btn btn-sub2" onClick={clearSearch}>
+                <button type="button" className="btn btn-sub" onClick={clearSearch}>
                   지우기
                 </button>
               )}
@@ -276,12 +290,11 @@ export default function BrowsePage() {
               종료 포함
             </label>
             {/* 모두 펼치기·접기 — 이 토글만 화살표와 글자를 함께. 펼쳐져 있으면 모두 접고, 접혀 있으면 모두 펼친다 */}
-            <button type="button" className="btn btn-sub2 fold-all" data-open={foldAll.open} onClick={() => setFoldAll((f) => ({ open: !f.open, v: f.v + 1 }))}>
+            <button type="button" className="btn btn-sub fold-all" data-open={foldAll.open} onClick={() => setFoldAll((f) => ({ open: !f.open, v: f.v + 1 }))}>
               <span className="fa-ic" aria-hidden>
-                <CollapseAll className="ic fa-collapse" />
-                <ExpandAll className="ic fa-expand" />
+                <ExpandAll className="ic" />
               </span>
-              {foldAll.open ? '모두 접기' : '모두 펼치기'}
+              <SwapLabel value={foldAll.open ? 'close' : 'open'} labels={{ close: '모두 접기', open: '모두 펼치기' }} />
             </button>
           </div>
           <div className="filters rf-line">
@@ -304,12 +317,22 @@ export default function BrowsePage() {
                 <FolderIcon className="ic rf-ic" />
                 프로젝트
               </span>
-              <ChipFilter
-                aria-label="프로젝트"
-                value={projectId}
-                options={[{ value: 'all', label: '전체' }, ...projects.map((p) => ({ value: p.id, label: p.shortName || p.name, dim: p.status === 'closed' }))]}
-                onChange={(v) => filtered({ project: v === 'all' ? undefined : v })}
-              />
+              {/* 전체 단추는 그대로 두고, 프로젝트는 검색되는 콤보박스 하나로 — 프로젝트를 고르면 전체가 풀리고, 전체를 누르면 콤보박스가 비워진다 */}
+              <div className="proj-pick">
+                <button type="button" className={`fchip${!pids.length ? ' on' : ''}`} aria-pressed={!pids.length} data-label="전체" onClick={() => pids.length && filtered({ project: undefined })}>
+                  전체
+                </button>
+                <Combobox
+                  aria-label="프로젝트"
+                  placeholder="프로젝트 검색"
+                  multiple
+                  idleText="전체"
+                  summary={(picked) => (picked.length === 1 ? picked[0].label : `프로젝트 ${picked.length}개`)}
+                  values={pids}
+                  options={projects.map((p) => ({ value: p.id, label: p.shortName || p.name, dim: p.status === 'closed' }))}
+                  onChangeMany={(v) => filtered({ project: v.length ? v.join(',') : undefined })}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -319,20 +342,20 @@ export default function BrowsePage() {
       <div className="page-body">
       <section className="sheet result-sheet">
         {/* 결과 카드 맨 위 필터 줄 — 기간을 넘겨도 이 줄은 서 있고 아래 내용만 바뀐다 */}
-        {q && <p className="hint">'{q}' 검색 결과예요. 찾은 줄은 밑줄, 찾은 글자는 색으로 표시해요</p>}
         <div key={navKey} className="slide-swap">
           <FoldAll.Provider value={foldAll}>
-            {(q || userId !== 'all' || pid) && !shown.length ? (
+            {load.status !== 'ready' ? (
+              <LoadNotice state={load} onRetry={retry} />
+            ) : (q || userId !== 'all' || pids.length) && !shown.length ? (
               <NoResult onReset={reset} />
             ) : display === 'list' ? (
-              <ListView reports={reports} shown={shown} weekList={weekList} people={userId === 'all' ? people : people.filter((u) => u.id === userId)} isLead={isLead && !pid && !q} pid={pid} q={q} />
+              <ListView reports={userId === 'all' ? reports : reports.filter((r) => r.userId === userId)} shown={shown} weekList={weekList} missingOf={missingOf} isLead={canSeeMissing && !pids.length && !q} pids={pids} q={q} />
             ) : (
-              <TableView shown={shown} weekList={weekList} pid={pid} q={q} />
+              <TableView shown={shown} weekList={weekList} pids={pids} q={q} />
             )}
           </FoldAll.Provider>
         </div>
       </section>
-      <p className="foot-note">작성 중인 보고는 제출하기 전까지 다른 사람에게 보이지 않아요</p>
       </div>
     </div>
   )
@@ -373,17 +396,15 @@ function WeekBlock({ w, meta, children }: { w: string; meta?: React.ReactNode; c
 }
 
 /** 최신순 목록 — 최신 주차부터 주 띠, 그 아래 사람마다 접힌 보고 */
-function ListView({ reports, shown, weekList, people, isLead, pid, q }: { reports: Report[]; shown: Report[]; weekList: string[]; people: User[]; isLead: boolean; pid?: string; q: string }) {
+function ListView({ reports, shown, weekList, missingOf, isLead, pids, q }: { reports: Report[]; shown: Report[]; weekList: string[]; missingOf: (w: string) => Person[]; isLead: boolean; pids: string[]; q: string }) {
   const { db } = useStore()
   const toast = useToast()
   return (
     <div className="timeline">
       {weekList.map((w) => {
-        const submitted = reports.filter((r) => r.weekId === w && people.some((u) => u.id === r.userId))
+        const submitted = reports.filter((r) => r.weekId === w)
         const list = shown.filter((r) => r.weekId === w)
-        // 그룹장이면서 작성자인 사람은 그 주 보고를 쓴 경우에만 분모·미제출에 든다
-        const roster = people.filter((u) => !u.roles.includes('groupLead') || submitted.some((r) => r.userId === u.id))
-        const missing = roster.filter((u) => !submitted.some((r) => r.userId === u.id))
+        const missing = missingOf(w)
         return (
           <WeekBlock
             key={w}
@@ -392,7 +413,10 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
               <span className="meta">
                 {isLead ? (
                   <>
-                    제출 <RollingNumber value={submitted.length} />/<RollingNumber value={roster.length} />명
+                    제출{' '}
+                    <b className="tl-count">
+                      <RollingNumber value={submitted.length} />/<RollingNumber value={submitted.length + missing.length} />명
+                    </b>
                   </>
                 ) : (
                   `${list.length}건`
@@ -412,7 +436,7 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
               </p>
             )}
             {list.map((r, i) => {
-              const items = itemsOf(db, r.id).filter((i) => !pid || i.projectId === pid)
+              const items = itemsOf(db, r.id).filter((i) => !pids.length || pids.includes(i.projectId))
               const nProj = new Set(items.map((i) => i.projectId)).size
               return (
                 <Fold
@@ -429,16 +453,16 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
                   }
                   aside={
                     <button
-                      className="btn btn-sub2 btn-icon"
+                      className="btn btn-sub btn-icon"
                       aria-label={`${userName(db, r.userId)} 보고를 엑셀 형식으로 복사`}
                       title="엑셀 형식으로 복사"
-                      onClick={async () => toast((await copyExcelCell(reportText(db, r))) ? '엑셀 칸 형식으로 복사했어요. 엑셀 칸을 고르고 붙여 넣으세요' : '복사하지 못했어요')}
+                      onClick={async () => toast((await copyExcelCell(reportText(db, r, pids))) ? '엑셀 칸 형식으로 복사했어요. 엑셀 칸을 고르고 붙여 넣으세요' : '복사하지 못했어요')}
                     >
                       <Copy />
                     </button>
                   }
                 >
-                  <ReportBody db={db} report={r} onlyProject={pid} q={q} />
+                  <ReportBody db={db} report={r} onlyProjects={pids} q={q} />
                 </Fold>
               )
             })}
@@ -450,19 +474,20 @@ function ListView({ reports, shown, weekList, people, isLead, pid, q }: { report
 }
 
 /** 프로젝트별 표 — 프로젝트마다 접힌 묶음, 펼치면 주차·작성자·금주 실적·차주 계획·기타 표(최신 주차부터) */
-function TableView({ shown, weekList, pid, q }: { shown: Report[]; weekList: string[]; pid?: string; q: string }) {
+function TableView({ shown, weekList, pids, q }: { shown: Report[]; weekList: string[]; pids: string[]; q: string }) {
   const { db } = useStore()
   const order = new Map(weekList.map((w, i) => [w, i]))
   // 이 기간에 보고가 있는 프로젝트 — 프로젝트 목록 순서대로
   const used = new Set(shown.flatMap((r) => itemsOf(db, r.id).map((i) => i.projectId)))
-  const pids = db.projects.filter((p) => (pid ? p.id === pid : used.has(p.id))).map((p) => p.id)
-  if (!pids.length) return <p className="faint">이 기간에 제출된 보고가 없어요</p>
+  const projIds = db.projects.filter((p) => (pids.length ? pids.includes(p.id) : used.has(p.id))).map((p) => p.id)
+  if (!projIds.length) return <p className="faint">이 기간에 제출된 보고가 없어요</p>
   return (
     <div className="timeline">
-      {pids.map((p, pi) => {
+      {projIds.map((p, pi) => {
         const rows = shown
           .filter((r) => itemsOf(db, r.id).some((i) => i.projectId === p) && (!q || matchesAll(itemsOf(db, r.id).filter((i) => i.projectId === p).map((i) => i.content).join('\n'), q)))
-          .sort((a, b) => (order.get(a.weekId) ?? 0) - (order.get(b.weekId) ?? 0) || userName(db, a.userId).localeCompare(userName(db, b.userId)))
+          // 같은 주차 안의 사람 순서(직급·이름)는 서버가 준 대로 둔다
+          .sort((a, b) => (order.get(a.weekId) ?? 0) - (order.get(b.weekId) ?? 0))
         if (!rows.length) return null
         // 같은 주차는 첫 줄에만 주차를 적고 아래로 합친다
         const span = new Map<string, number>()

@@ -11,12 +11,12 @@ const DROP_MS = 560
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const GOO_PEAK = 3.5 // 흐림 세기 최대
-const RISE_MS = 140 // 0 → 최대
-const FALL_MS = 200 // 도착 전 최대 → 0
+const RISE_MS = 300 // 0 → 최대
+const FALL_MS = 300 // 도착 전 최대 → 0
 
 /** 구이 필터 — 세그먼트마다 하나(세기를 따로 움직인다). 흐림으로 가장자리를 녹인 뒤 투명도 문턱으로 다시 세우고, 안쪽은 원래 그림을 그대로 쓴다.
  *  흐림이 0이면 원래 그림과 같다 */
-function gooFilter(id: string) {
+export function gooFilter(id: string) {
   let f: Element | null = document.getElementById(id)
   if (!f) {
     const ns = 'http://www.w3.org/2000/svg'

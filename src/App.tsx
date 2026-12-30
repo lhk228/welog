@@ -1,31 +1,69 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { canRollup, isAdmin, orgName, roleLabel, teamOf, useStore } from './store'
+import { canManageProjects, canRollup, isAdmin, roleLabel, useSession, useStore } from './store'
+import { getAccounts, type Account } from './api/welog'
+import { errorText } from './api/client'
 import { onBeforePathChange, useRoute } from './route'
 import { useToast } from './toast'
+import { ClockCalendar } from './ui/ClockCalendar'
 import { Select } from './ui/Select'
+import { SettingsDialog } from './ui/SettingsDialog'
+import { Gear } from './ui/Icons'
+import { LoadNotice } from './components'
+import { originOf, type Origin } from './ui/Modal'
 import LoginPage from './pages/LoginPage'
+import { resetDemo } from './api/mockServer'
 import WritePage from './pages/WritePage'
 import BrowsePage from './pages/BrowsePage'
 import RollupPage from './pages/RollupPage'
 import ProjectsPage from './pages/ProjectsPage'
+import MembersPage from './pages/MembersPage'
 import DesignPage from './pages/DesignPage'
 
 const NAV = [
   { path: '/write', label: '보고 작성', need: 'writer' },
   { path: '/browse', label: '보고 조회', need: null },
   { path: '/rollup', label: '보고 취합', need: 'lead' },
-  { path: '/projects', label: '프로젝트 목록', need: null },
+  { path: '/projects', label: '프로젝트 관리', need: 'manager' },
+  { path: '/members', label: '구성원 관리', need: 'admin' },
   { path: '/design', label: '디자인시스템', need: 'admin' },
 ] as const
 
-const LOGIN_KEY = 'welog-poc-login'
-const DISSOLVE_MS = 380
+const DISSOLVE_MS = 450
+// 공개본은 예시 사용자를 바꿔 가며 눌러 보는 것이 목적이라 사용자 바꾸기를 늘 보여 준다
+const SHOW_USER_SWITCH: boolean = true
 
 export default function App() {
-  const { db, me, setMe, reset } = useStore()
+  const { state, actions } = useSession()
+  if (state.status === 'anon') return <LoginPage />
+  if (state.status !== 'ready')
+    return (
+      <div className="login">
+        <div className="login-card">
+          <LoadNotice state={state} onRetry={actions.retry} />
+        </div>
+      </div>
+    )
+  return <Shell />
+}
+
+function Shell() {
+  const { db, me, switchUser, signOut } = useStore()
   const { path, go } = useRoute()
   const toast = useToast()
-  const [loggedIn, setLoggedIn] = useState(() => localStorage.getItem(LOGIN_KEY) === '1')
+  // 예시 계정 목록
+  const [accounts, setAccounts] = useState<Account[]>([])
+  useEffect(() => {
+    if (!SHOW_USER_SWITCH) return
+    let live = true
+    getAccounts().then(
+      (list) => live && setAccounts(list),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  const [settingsFrom, setSettingsFrom] = useState<Origin>(null)
   const stage = useRef<HTMLDivElement>(null)
   const ghost = useRef<HTMLDivElement>(null)
 
@@ -51,33 +89,17 @@ export default function App() {
     return () => onBeforePathChange(null)
   }, [snap])
 
-  useEffect(() => {
-    localStorage.setItem(LOGIN_KEY, loggedIn ? '1' : '0')
-  }, [loggedIn])
-
   // 권한에 맞는 메뉴만. 볼 수 없는 화면 주소로 들어오면 첫 화면으로 돌려보낸다
-  const can = { writer: me.roles.includes('writer'), lead: canRollup(me), admin: isAdmin(me) }
+  const can = { writer: me.roles.includes('writer'), lead: canRollup(db, me), manager: canManageProjects(me), admin: isAdmin(me) }
   const nav = NAV.filter((n) => n.need === null || can[n.need])
   const allowed = nav.some((n) => n.path === path)
   const current = allowed ? path : nav[0].path
   useEffect(() => {
-    if (loggedIn && !allowed) location.replace(`#${nav[0].path}`)
-  }, [loggedIn, allowed, nav])
+    if (!allowed) location.replace(`#${nav[0].path}`)
+  }, [allowed, nav])
 
-  if (!loggedIn) {
-    return (
-      <LoginPage
-        onLogin={(userId) => {
-          setMe(userId)
-          setLoggedIn(true)
-          const u = db.users.find((x) => x.id === userId)
-          toast(`${u?.name ?? ''} ${u?.position ?? ''}님, 반가워요`)
-        }}
-      />
-    )
-  }
-
-  const team = teamOf(db, me.id)
+  // 작성자는 대부분이라 따로 적지 않는다
+  const role = roleLabel(me)
 
   return (
     <div className="shell">
@@ -95,42 +117,36 @@ export default function App() {
         </nav>
         <div className="side-foot">
           <div className="me">
-            <span className="me-name">{[me.name, me.position].filter(Boolean).join(' ')}</span>
-            <span className="me-desc">
-              {team ? `${orgName(db, team.id)} · ${roleLabel(me)}` : roleLabel(me)}
-            </span>
-          </div>
-          <label className="side-label" htmlFor="who">
-            예시 사용자 바꾸기
-          </label>
-          <Select
-            id="who"
-            size="sm"
-            aria-label="예시 사용자 바꾸기"
-            value={me.id}
-            options={db.users.map((u) => ({ value: u.id, label: [u.name, u.position].filter(Boolean).join(' '), description: roleLabel(u) }))}
-            onChange={(v) => {
-              snap()
-              setMe(v)
-            }}
-          />
-          <div className="side-actions">
-            <button
-              className="btn btn-sub2 btn-sm"
-              onClick={() => {
-                reset()
-                toast('예시 데이터로 되돌렸어요')
-              }}
-            >
-              예시 데이터로 되돌리기
-            </button>
-            <button className="btn btn-sub2 btn-sm" onClick={() => setLoggedIn(false)}>
-              로그아웃
+            <div className="me-text">
+              <span className="me-name">{[me.name, me.position].filter(Boolean).join(' ')}</span>
+              <span className="me-desc">{role}</span>
+            </div>
+            <button type="button" className="btn btn-sub btn-icon" aria-label="설정" title="설정" onClick={(e) => setSettingsFrom(originOf(e.currentTarget))}>
+              <Gear />
             </button>
           </div>
+          {SHOW_USER_SWITCH && accounts.length > 0 && (
+            <>
+              <label className="side-label" htmlFor="who">
+                예시 사용자 바꾸기
+              </label>
+              <Select
+                id="who"
+                size="sm"
+                aria-label="예시 사용자 바꾸기"
+                value={me.id}
+                options={accounts.map((u) => ({ value: u.id, label: [u.name, u.position].filter(Boolean).join(' '), description: roleLabel(u) }))}
+                onChange={(v) => void switchUser(v, snap).catch((e: unknown) => toast(errorText(e), 'bad'))}
+              />
+            </>
+          )}
         </div>
       </aside>
       <main className="main">
+        {/* 오른쪽 위 시계 — 공통 자리. 각 화면 머리(첫 줄은 위에서 32px 아래부터)와 겹치지 않게 맨 위 좁은 띠에 둔다 */}
+        <div className="topbar-clock">
+          <ClockCalendar />
+        </div>
         <div className="stage-wrap">
           <div className="stage" ref={stage}>
           <div className="page-wrap" key={`${current}-${me.id}`}>
@@ -138,12 +154,27 @@ export default function App() {
             {current === '/browse' && <BrowsePage />}
             {current === '/rollup' && <RollupPage />}
             {current === '/projects' && <ProjectsPage />}
+            {current === '/members' && <MembersPage />}
             {current === '/design' && <DesignPage />}
           </div>
         </div>
         <div className="ghost" ref={ghost} aria-hidden />
         </div>
       </main>
+      {settingsFrom && (
+        <SettingsDialog
+          origin={settingsFrom}
+          onClose={() => setSettingsFrom(null)}
+          onReset={() => {
+            resetDemo()
+            location.reload()
+          }}
+          onSignOut={() => {
+            setSettingsFrom(null)
+            signOut()
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { Close } from './Icons'
 
 const OPEN_MS = 460
-const CLOSE_MS = 260
+const CLOSE_MS = 380
 
 /** 누른 요소의 자리 — 열 때 넘겨 주면 그 자리에서 커진다 */
 export type Origin = { x: number; y: number; w: number; h: number } | null
@@ -18,9 +18,12 @@ export const originOf = (el: Element | null): Origin => {
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function Modal({ title, onClose, children, footer, wide, origin = null }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; origin?: Origin }) {
+export function Modal({ title, onClose, children, footer, wide, origin = null, className = '' }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; origin?: Origin; className?: string }) {
   const [shown, setShown] = useState(false)
+  // 닫히는 중 — 크기·위치는 그대로 두고 창과 배경막이 함께 투명해지기만 한다
+  const [leaving, setLeaving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
 
   /** 누른 자리로 되돌아가는 변형 */
@@ -52,7 +55,7 @@ export function Modal({ title, onClose, children, footer, wide, origin = null }:
     const t = requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (from) {
-          el.style.transition = `transform ${OPEN_MS}ms var(--spring), opacity 240ms var(--ease-out)`
+          el.style.transition = `transform ${OPEN_MS}ms var(--spring), opacity 360ms var(--ease-out)`
           el.style.transform = ''
         }
         setShown(true)
@@ -64,31 +67,53 @@ export function Modal({ title, onClose, children, footer, wide, origin = null }:
   const close = useCallback(() => {
     if (closing.current) return
     closing.current = true
-    const el = box.current
-    const to = fromOrigin()
-    if (el && to) {
-      el.style.transition = `transform ${CLOSE_MS}ms var(--ease-in), opacity ${CLOSE_MS}ms var(--ease-in)`
-      el.style.transform = to
+    // 움직임 줄이기면 바로 사라진다
+    if (reduced()) {
+      onClose()
+      return
     }
-    setShown(false)
+    setLeaving(true)
     window.setTimeout(onClose, CLOSE_MS)
-  }, [fromOrigin, onClose])
+  }, [onClose])
+
+  // 저장 같이 부모가 창을 바로 치우는 경우에도 똑같이 사라지게 — 창이 없어지는 순간 같은 모양의 복사본을 남겨 투명하게만 지운다
+  useLayoutEffect(() => {
+    const node = overlay.current
+    return () => {
+      if (closing.current || !node || reduced()) return
+      const ghost = node.cloneNode(true) as HTMLElement
+      const live = node.querySelectorAll<HTMLInputElement>('input, textarea')
+      ghost.querySelectorAll<HTMLInputElement>('input, textarea').forEach((el, i) => {
+        if (el.tagName === 'TEXTAREA') el.textContent = live[i]?.value ?? ''
+        else el.setAttribute('value', live[i]?.value ?? '')
+      })
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.style.pointerEvents = 'none'
+      ghost.classList.add('shown')
+      document.body.appendChild(ghost)
+      requestAnimationFrame(() => ghost.classList.add('leaving'))
+      window.setTimeout(() => ghost.remove(), CLOSE_MS + 60)
+    }
+  }, [])
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       // 열린 선택 상자가 Esc 를 먼저 받는다
-      if (e.key === 'Escape' && !document.querySelector('.sel-float')) close()
+      if (e.key !== 'Escape' || document.querySelector('.sel-float, .day-card.live')) return
+      // 창이 겹쳐 있으면 맨 위 창만 닫는다
+      const tops = document.querySelectorAll('.overlay:not([aria-hidden])')
+      if (tops[tops.length - 1] === overlay.current) close()
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [close])
 
   return createPortal(
-    <div className={`overlay${shown ? ' shown' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div ref={box} className={`dialog${wide ? ' wide' : ''}${origin ? ' from-origin' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={overlay} className={`overlay${shown ? ' shown' : ''}${leaving ? ' leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div ref={box} className={`dialog${wide ? ' wide' : ''}${origin ? ' from-origin' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialog-head">
           <h2 className="dialog-title">{title}</h2>
-          <button type="button" className="btn btn-sub2 btn-icon" aria-label="닫기" onClick={close}>
+          <button type="button" className="btn btn-sub btn-icon" aria-label="닫기" onClick={close}>
             <Close />
           </button>
         </div>

@@ -4,9 +4,9 @@
 // 새로 생기는 칸은 높이가 0 에서 펼쳐지고, 없어지는 칸은 그 자리에 남긴 사본이 높이를 접으며 빠진다(틀째 한 덩어리, 투명도는 그대로).
 // 남는 칸도 내용 길이가 바뀌면 높이가 부드럽게 따라간다. 연달아 눌러도 지금 투명도·높이에서 이어 간다. 움직임 줄이기면 바로 바뀐다
 
-const DIM_MS = 100
-const RISE_MS = 200
-const SIZE_MS = 240
+const DIM_MS = 300
+const RISE_MS = 360
+const SIZE_MS = 360
 const FLOOR = 0.35
 const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)'
@@ -25,7 +25,7 @@ export function dimText(root: Element | null) {
   root.querySelectorAll<HTMLElement>(TEXT).forEach((el) => {
     const from = +getComputedStyle(el).opacity
     el.getAnimations().forEach((a) => (a.id === 'text-dim' || a.id === 'text-rise') && a.cancel())
-    const a = el.animate([{ opacity: from }, { opacity: FLOOR }], { duration: DIM_MS * Math.max(0.2, (from - FLOOR) / (1 - FLOOR)), easing: EASE_IN, fill: 'forwards' })
+    const a = el.animate([{ opacity: from }, { opacity: FLOOR }], { duration: DIM_MS * Math.max(1, (from - FLOOR) / (1 - FLOOR)), easing: EASE_IN, fill: 'forwards' })
     a.id = 'text-dim'
   })
 }

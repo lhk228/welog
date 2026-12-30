@@ -99,3 +99,74 @@ export const SortOldIcon = ({ className = 'ic' }: { className?: string }) => (
     <path d="M7 20V4m0 0L4 7m3-3 3 3M13 6h3M13 11h5M13 16h7" />
   </svg>
 )
+
+export const Sun = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+  </svg>
+)
+
+export const Moon = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />
+  </svg>
+)
+
+export const Gear = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+  </svg>
+)
+
+/** 체크가 든 원 — 켜져 있는 상태 */
+export const CheckCircle = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12.5 3 3 5-6" />
+  </svg>
+)
+
+/** 일시 정지 원 — 꺼져 있는 상태 */
+export const PauseCircle = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 9v6M14 9v6" />
+  </svg>
+)
+
+/** 달력 — 시계 배지 */
+export const CalendarIcon = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+  </svg>
+)
+
+export const ChevronDown = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+)
+
+/** 크게 펼치기 */
+export const ExpandIcon = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <path d="M14.5 4H20v5.5M9.5 20H4v-5.5M20 4l-6.5 6.5M4 20l6.5-6.5" />
+  </svg>
+)
+
+/** 마일스톤 깃발 */
+export const FlagIcon = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6" />
+  </svg>
+)
+
+/** 더하기 */
+export const PlusIcon = ({ className = 'ic' }: { className?: string }) => (
+  <svg className={className} {...base}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)

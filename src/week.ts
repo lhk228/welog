@@ -69,10 +69,10 @@ export function dueAt(weekId: string) {
   return new Date(start.getTime() + 3 * DAY + 18 * 3_600_000)
 }
 
-export function dueText(weekId: string, now = new Date()) {
-  const due = dueAt(weekId)
+/** 마감까지 남은 시간 — 마감 시각은 서버가 준다 */
+export function dueText(due: Date, now = new Date()) {
   const diff = due.getTime() - now.getTime()
-  const label = `${shortDate(due)}(${DOW[due.getDay()]}) 18시`
+  const label = `${shortDate(due)}(${DOW[due.getDay()]}) ${due.getHours()}시`
   if (diff <= 0) return { over: true, text: `마감 지남 · ${label}` }
   const h = Math.floor(diff / 3_600_000)
   const left = h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${h}시간 ${Math.floor((diff % 3_600_000) / 60_000)}분`

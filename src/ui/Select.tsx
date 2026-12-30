@@ -26,7 +26,7 @@ interface Props<T extends string> {
 }
 
 /** 닫을 때 애니메이션이 끝날 때까지 남겨 둔다 — 한 프레임 늦게 켜야 들어오는 전환이 돈다 */
-function usePresence(open: boolean, ms: number) {
+export function usePresence(open: boolean, ms: number) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
   // 열리는 순간은 그리는 중에 바로 붙인다 (효과 안에서 setState 하지 않게)
@@ -44,7 +44,7 @@ function usePresence(open: boolean, ms: number) {
 }
 
 /** 기준 요소 바로 아래(모자라면 위)에 붙는 떠 있는 면의 위치 */
-function useAnchored(open: boolean, anchor: RefObject<HTMLElement | null>) {
+export function useAnchored(open: boolean, anchor: RefObject<HTMLElement | null>) {
   const [pos, setPos] = useState<{ style: CSSProperties; side: 'top' | 'bottom' }>({ style: {}, side: 'bottom' })
   useLayoutEffect(() => {
     if (!open) return
@@ -98,7 +98,7 @@ export function Select<T extends string>({ options, value, onChange, placeholder
     drawn.current = true
   }, [])
   const id = useId()
-  const { mounted, shown } = usePresence(open, 300)
+  const { mounted, shown } = usePresence(open, 440)
   const { style, side } = useAnchored(open, trigger)
 
   const selectedIndex = options.findIndex((o) => o.value === value)

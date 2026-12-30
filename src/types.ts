@@ -10,6 +10,9 @@ export interface User {
   active: boolean
 }
 
+/** 이름만 알면 되는 사람 — 제출 현황·취합 인원 */
+export type Person = Pick<User, 'id' | 'name' | 'position'>
+
 export interface Org {
   id: string
   name: string
@@ -89,5 +92,6 @@ export interface Db {
   projects: Project[]
   reports: Report[]
   items: ReportItem[]
-  rollups: Rollup[]
+  /** 예시 데이터(seed.ts)에만 있다. 화면은 취합본을 서버에서 바로 받는다 */
+  rollups?: Rollup[]
 }

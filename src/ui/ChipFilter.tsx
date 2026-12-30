@@ -53,6 +53,7 @@ export function ChipFilter({ value, options, onChange, ...rest }: Props) {
               role="radio"
               aria-checked={on}
               data-value={o.value}
+              data-label={o.label}
               tabIndex={on ? 0 : -1}
               className={`fchip${on ? ' on' : ''}${o.dim ? ' dim' : ''}`}
               onClick={() => !on && onChange(o.value)}

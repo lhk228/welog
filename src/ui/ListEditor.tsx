@@ -1,6 +1,6 @@
 // 목록을 쓰는 입력 칸. 줄마다 한 칸이고, 마크다운처럼 쓴다.
 // 줄 맨 앞 '- ' → 목록 항목 · 엔터 → 같은 깊이 새 항목(빈 항목에서 엔터는 목록 끝내기)
-// 탭 → 한 단계 안쪽 · 시프트+탭 → 한 단계 바깥 · 줄 맨 앞 백스페이스 → 한 단계 바깥, 목록이 아니면 윗줄과 합치기
+// 탭 → 목록 항목이면 한 단계 안쪽(더 못 들어가거나 목록이 아니면 다음 칸으로) · 시프트+탭 → 목록 항목이면 한 단계 바깥, 아니면 이전 칸으로 · 줄 맨 앞 백스페이스 → 한 단계 바깥, 목록이 아니면 윗줄과 합치기
 // ⌘A(Ctrl+A) → 칸 전체 선택. 줄마다 칸이 나뉘어 있어 잠깐 한 칸짜리 글('- 항목' 꼴)로 바꿔 모두 고른다.
 //   복사·잘라내기·삭제·붙여넣기·입력은 브라우저 기본대로 하고, 선택이 풀리거나 칸을 벗어나면 다시 목록으로 읽어 들인다
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -15,9 +15,25 @@ interface Props {
   minLines?: number
   'aria-label'?: string
   className?: string
+  /** 칸 밖으로 탭이 넘어갈 때 어디로 갈지 — 칸 요소를 주면 거기로, null 이면 그 자리에 머물고, undefined 면 기본(앞뒤 칸) */
+  tabOut?: (dir: 1 | -1, from: HTMLElement) => HTMLElement | null | undefined
 }
 
-export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 3, className = '', 'aria-label': ariaLabel }: Props) {
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** 이 목록 칸 밖의 앞뒤 칸으로 초점을 옮긴다. 줄마다 칸이 나뉘어 있어 기본 탭으로는 칸 안의 다음 줄로 가기 때문이다. 옮겼으면 true */
+function focusOutside(box: HTMLElement | null, dir: 1 | -1) {
+  if (!box) return false
+  const all = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => !box.contains(el) && el.getClientRects().length > 0 && el.tabIndex >= 0 && !el.closest('[inert], [aria-hidden="true"]'))
+  const target = dir === 1 ? all.find((el) => box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) : [...all].reverse().find((el) => box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)
+  if (!target) return false
+  target.focus({ preventScroll: true })
+  // 칸이 화면 밖이면 부드럽게 스크롤해 보이게 한다
+  target.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  return true
+}
+
+export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 3, className = '', tabOut, 'aria-label': ariaLabel }: Props) {
   const lines = parseText(value)
   const box = useRef<HTMLDivElement>(null)
   const focusReq = useRef<{ index: number; caret: number } | null>(null)
@@ -50,9 +66,50 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
     }
   })
 
-  const commit = (next: Line[], focus?: { index: number; caret: number }) => {
+  // 되돌리기·다시 하기 — 줄마다 칸이 나뉘고 값을 코드로 바꾸기 때문에 브라우저 기록이 끊긴다. 이 칸 자체의 기록을 둔다.
+  // 글자를 칠 때는 같은 줄에서 1초 안에 이어 치는 것을 묶어 한 번에, 자동 목록 변환·들여쓰기·줄바꿈·붙여넣기는 한 번에 한 칸씩 되돌린다
+  type Snap = { value: string; index: number; caret: number }
+  const hist = useRef<{ past: Snap[]; future: Snap[]; last: { index: number; at: number } | null; expect: string }>({ past: [], future: [], last: null, expect: value })
+  const caretNow = (): { index: number; caret: number } => {
+    const areas = [...(box.current?.querySelectorAll('textarea') ?? [])]
+    const at = areas.indexOf(document.activeElement as HTMLTextAreaElement)
+    return at >= 0 ? { index: at, caret: areas[at].selectionStart } : { index: 0, caret: 0 }
+  }
+  // 밖에서 값이 바뀌면(불러오기·되돌리기 등) 기록을 비운다
+  useLayoutEffect(() => {
+    if (value !== hist.current.expect) hist.current = { past: [], future: [], last: null, expect: value }
+  }, [value])
+
+  const commit = (next: Line[], focus?: { index: number; caret: number }, typing?: { index: number; before: { index: number; caret: number } }) => {
     if (focus) focusReq.current = focus
-    onChange(serialize(next))
+    const out = serialize(next)
+    const h = hist.current
+    if (out !== value) {
+      const now = Date.now()
+      const merge = typing && h.last && h.last.index === typing.index && now - h.last.at < 1000
+      if (!merge) {
+        h.past.push({ value, index: (typing?.before ?? caretNow()).index, caret: (typing?.before ?? caretNow()).caret })
+        if (h.past.length > 200) h.past.shift()
+      }
+      h.future = []
+      h.last = typing ? { index: typing.index, at: now } : null
+      h.expect = out
+    }
+    onChange(out)
+  }
+
+  const step = (dir: 'undo' | 'redo') => {
+    const h = hist.current
+    const from = dir === 'undo' ? h.past : h.future
+    const snap = from.pop()
+    if (!snap) return
+    const to = dir === 'undo' ? h.future : h.past
+    const here = caretNow()
+    to.push({ value, index: here.index, caret: here.caret })
+    h.last = null
+    h.expect = snap.value
+    focusReq.current = { index: snap.index, caret: snap.caret }
+    onChange(snap.value)
   }
 
   const setLine = (i: number, patch: Partial<Line>) => lines.map((l, j) => (j === i ? { ...l, ...patch } : l))
@@ -73,7 +130,7 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
       commit(next, { index: i + pasted.length - 1, caret: pasted[pasted.length - 1].text.length })
       return
     }
-    commit(setLine(i, { text }), text !== raw ? { index: i, caret } : undefined)
+    commit(setLine(i, { text }), text !== raw ? { index: i, caret } : undefined, { index: i, before: { index: i, caret: Math.max(0, Math.min(l.text.length, rawCaret - (raw.length - l.text.length))) } })
   }
 
   /** 전체 선택 시작 — 한 칸짜리 글로 바꾸고 모두 고른다 */
@@ -106,6 +163,20 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
     commit(next, target)
   }
 
+  /** 칸 밖으로 나간다. 넘기지 않아야 하는 자리(마지막 칸)면 머물고 true 를 돌려 기본 탭 이동을 막는다 */
+  const leave = (dir: 1 | -1) => {
+    const el = box.current
+    if (!el) return false
+    const to = tabOut?.(dir, el)
+    if (to === null) return true
+    if (to) {
+      to.focus({ preventScroll: true })
+      to.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      return true
+    }
+    return focusOutside(el, dir)
+  }
+
   const onKeyDown = (i: number, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return
     const l = lines[i]
@@ -115,6 +186,15 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
       e.preventDefault()
       selectAll()
       return
+    }
+    // 되돌리기 ⌘Z·Ctrl+Z, 다시 하기 ⌘⇧Z·Ctrl+⇧Z·Ctrl+Y
+    if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+      const k = e.key.toLowerCase()
+      if (k === 'z' || k === 'y') {
+        e.preventDefault()
+        step(k === 'y' || e.shiftKey ? 'redo' : 'undo')
+        return
+      }
     }
     const atStart = a.selectionStart === 0 && a.selectionEnd === 0
 
@@ -133,18 +213,27 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
     }
 
     if (e.key === 'Tab') {
-      // 탭은 칸 밖으로 나가지 않게 늘 막는다
-      e.preventDefault()
       const caret = a.selectionStart
       if (e.shiftKey) {
-        if (l.level >= 0) commit(setLine(i, { level: l.level - 1 }), { index: i, caret })
+        // 목록 항목이면 한 단계 바깥, 아니면 이전 칸으로
+        if (l.level >= 0) {
+          e.preventDefault()
+          commit(setLine(i, { level: l.level - 1 }), { index: i, caret })
+        } else if (leave(-1)) e.preventDefault()
         return
       }
-      if (l.level < 0) return
-      // 바로 위 줄보다 두 단계 이상 들어가지 않게
-      const prev = lines[i - 1]
-      const cap = prev && prev.level >= 0 ? Math.min(MAX_LEVEL, prev.level + 1) : 0
-      if (l.level < cap) commit(setLine(i, { level: l.level + 1 }), { index: i, caret })
+      // 목록 항목이고 더 들여 쓸 수 있으면 한 단계 안쪽, 아니면(목록이 아니거나 이미 가장 안쪽) 다음 칸으로
+      if (l.level >= 0) {
+        // 바로 위 줄보다 두 단계 이상 들어가지 않게
+        const prev = lines[i - 1]
+        const cap = prev && prev.level >= 0 ? Math.min(MAX_LEVEL, prev.level + 1) : 0
+        if (l.level < cap) {
+          e.preventDefault()
+          commit(setLine(i, { level: l.level + 1 }), { index: i, caret })
+          return
+        }
+      }
+      if (leave(1)) e.preventDefault()
       return
     }
 
@@ -236,6 +325,13 @@ export function ListEditor({ value, onChange, placeholder, readOnly, minLines = 
             placeholder={empty && i === 0 ? placeholder : undefined}
             onChange={(e) => onText(i, e.target.value, e.target.selectionStart)}
             onKeyDown={(e) => onKeyDown(i, e)}
+            onBeforeInput={(e) => {
+              const t = (e.nativeEvent as InputEvent).inputType
+              if (t === 'historyUndo' || t === 'historyRedo') {
+                e.preventDefault()
+                step(t === 'historyUndo' ? 'undo' : 'redo')
+              }
+            }}
           />
         </div>
       ))}

@@ -5,6 +5,7 @@ import { orgName, projectOf } from '../store'
 import { copyText, type Collected } from '../rollup'
 import { useToast } from '../toast'
 import { weekLabel } from '../week'
+import { SwapLabel } from './SwapLabel'
 
 /** 받침에 맞춰 을/를 */
 function eul(word: string) {
@@ -113,10 +114,9 @@ export function AiSummary({ text }: { text: string }) {
           AI 요약
         </p>
         <button className="btn btn-sub btn-sm" disabled={state === 'busy'} onClick={run}>
-          {state === 'done' ? '다시 요약' : 'AI 요약'}
+          <SwapLabel value={state === 'done' ? 'again' : 'first'} labels={{ again: '다시 요약', first: 'AI 요약' }} />
         </button>
       </div>
-      {state === 'idle' && <p className="hint">위 보고용 텍스트를 상위 보고용 몇 줄로 줄여요</p>}
       {state === 'busy' && (
         // 뼈대 로딩 — 요약이 들어갈 자리에 줄 모양을 먼저 깔고 빛이 지나간다
         <div className="skeleton" role="status" aria-label="요약을 만드는 중이에요">
@@ -129,7 +129,7 @@ export function AiSummary({ text }: { text: string }) {
         <div className="ai-result">
           <StreamText text={text} onDone={() => setStreamed(true)} />
           <div className={`row end ai-after${streamed ? ' shown' : ''}`}>
-            <button className="btn btn-sub2 btn-sm" onClick={async () => toast((await copyText(text)) ? '요약을 복사했어요' : '복사하지 못했어요')}>
+            <button className="btn btn-black btn-sm" onClick={async () => toast((await copyText(text)) ? '요약을 복사했어요' : '복사하지 못했어요')}>
               요약 복사
             </button>
           </div>

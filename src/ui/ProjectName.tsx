@@ -2,23 +2,17 @@
 // 스칠 때 깜빡이지 않게 뜨기 전 짧게 기다리고, 화면 끝에서는 안쪽으로 당기거나 위로 뒤집는다.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import type { Db } from '../types'
 import { projectLabel, projectOf, useStore } from '../store'
+import { getParticipants } from '../api/welog'
 
 const OPEN_DELAY = 280
 const CLOSE_DELAY = 120
-const EXIT_MS = 180
+const EXIT_MS = 440
 
 /** 사업기간 — 종료일이 없으면 '~ 없음', 둘 다 없으면 '없음' */
 export function periodText(start: string, end: string | null) {
   if (!start && !end) return '없음'
   return `${start || '없음'} ~ ${end || '없음'}`
-}
-
-/** 참여인력 — 프로젝트에 참여 인원 정보가 없어서, 그 프로젝트에 보고(작성 중 포함)를 쓴 사람으로 채운다. 관리자는 뺀다 */
-export function participants(db: Db, projectId: string) {
-  const writers = new Set(db.items.filter((i) => i.projectId === projectId).map((i) => db.reports.find((r) => r.id === i.reportId)?.userId))
-  return db.users.filter((u) => writers.has(u.id) && !u.roles.includes('admin')).map((u) => u.name)
 }
 
 export function ProjectName({ id, className = '', text }: { id: string; className?: string; /** 이름 대신 보일 글 (표에서 사업명만 보일 때) */ text?: string }) {
@@ -34,6 +28,19 @@ export function ProjectName({ id, className = '', text }: { id: string; classNam
   // 자리를 잡은 다음 프레임에 켜야 나타나는 전환이 돈다
   const [placed, setPlaced] = useState(false)
   const tipId = useId()
+  // 참여인력 — 그 프로젝트에 보고를 쓴 사람. 패널을 열 때마다 서버에서 받는다
+  const [people, setPeople] = useState('불러오는 중이에요')
+  useEffect(() => {
+    if (!mounted) return
+    let live = true
+    getParticipants(id).then(
+      (list) => live && setPeople(list.map((u) => u.name).join(', ') || '없음'),
+      () => live && setPeople('불러오지 못했어요'),
+    )
+    return () => {
+      live = false
+    }
+  }, [mounted, id])
 
   if (open && !mounted) setMounted(true)
 
@@ -69,10 +76,9 @@ export function ProjectName({ id, className = '', text }: { id: string; classNam
     setStyle(s === 'bottom' ? { left, top: a.bottom + gap } : { left, top: a.top - gap - box.height })
     const raf = requestAnimationFrame(() => requestAnimationFrame(() => setPlaced(true)))
     return () => cancelAnimationFrame(raf)
-  }, [mounted])
+  }, [mounted, people])
 
   if (!p) return <span className={className}>알 수 없는 프로젝트</span>
-  const people = participants(db, id)
 
   return (
     <>
@@ -108,7 +114,7 @@ export function ProjectName({ id, className = '', text }: { id: string; classNam
             </p>
             <p>
               <span className="proj-tip-key">참여인력</span>
-              {people.length ? people.join(', ') : '없음'}
+              {people}
             </p>
           </div>,
           document.body,

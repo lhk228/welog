@@ -1,36 +1,47 @@
-// 5-0 프로젝트 목록 관리(최소) — 프로젝트명을 하나로 맞춘다. 삭제 없이 종료만 한다.
-import { useLayoutEffect, useRef, useState } from 'react'
+// 프로젝트 관리 — 프로젝트명을 하나로 맞춘다. 삭제 없이 종료만 한다. 구성원 관리와 같은 방식: 줄을 누르면 수정 창, 상태는 줄의 토글(진행 중↔종료).
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Project } from '../types'
 import { canManageProjects, orgName, useStore } from '../store'
-import { useToast } from '../toast'
+import { useSnackbar, useToast } from '../toast'
 import { Empty } from '../components'
-import { uid } from '../seed'
-import { Select } from '../ui/Select'
-import { Modal, originOf, type Origin } from '../ui/Modal'
+import { errorText } from '../api/client'
+import { originOf, type Origin } from '../ui/Modal'
 import { ProjectName } from '../ui/ProjectName'
+import { ProjectImportDialog } from './ProjectImportDialog'
+import { ProjectDialog } from './ProjectDialog'
+import { newProjectDraft, saveProjectDraft, type ProjectDraft } from '../projectDraft'
 import { staggerIn } from '../stagger'
-import { invalidCls, revealInvalid } from '../invalid'
+import { ActiveToggle, type Toggle } from '../ui/ActiveToggle'
 
-type Draft = Omit<Project, 'id' | 'isCommon'> & { id?: string }
+const STATUS: Toggle = { on: '진행 중', off: '종료', toOff: '종료하기', toOn: '다시 진행' }
+
+type Draft = ProjectDraft
 
 export default function ProjectsPage() {
-  const { db, me, update } = useStore()
+  const { db, me, loadProjects, saveProject, setProjectStatus } = useStore()
   const toast = useToast()
+  const snack = useSnackbar()
+  // 다른 사람이 그사이 바꾼 목록까지 보이게 — 받는 동안은 갖고 있던 목록을 보여 준다
+  useEffect(() => {
+    loadProjects().catch((e: unknown) => toast(errorText(e), 'bad'))
+  }, [loadProjects, toast])
   const canEdit = canManageProjects(me)
   const [q, setQ] = useState('')
   const [onlyActive, setOnlyActive] = useState(true)
   const [draft, setDraft] = useState<Draft | null>(null)
   // 창은 누른 단추 자리에서 커져 열린다
   const [origin, setOrigin] = useState<Origin>(null)
+  const [importing, setImporting] = useState(false)
+  // 방금 상태를 바꾼 프로젝트 — '진행 중만 보기'에서 종료로 바꿔도 상태 바뀜 움직임이 끝날 때까지 줄을 남겨 둔다
+  const [lingering, setLingering] = useState<ReadonlySet<string>>(new Set())
   const open = (el: Element, d: Draft) => {
     setOrigin(originOf(el))
     setDraft(d)
   }
 
   const list = db.projects
-    .filter((p) => (!onlyActive || p.status === 'active') && (!q || `${p.client} ${p.name} ${p.shortName}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => Number(a.isCommon) - Number(b.isCommon) || Number(a.status === 'closed') - Number(b.status === 'closed'))
-  const teams = db.orgs
+    .filter((p) => (!onlyActive || p.status === 'active' || lingering.has(p.id)) && (!q || `${p.client} ${p.name} ${p.shortName}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => Number(a.isCommon) - Number(b.isCommon) || Number(a.status === 'closed' && !lingering.has(a.id)) - Number(b.status === 'closed' && !lingering.has(b.id)))
 
   // 순차 등장(아틀라스 120) — 처음 열 때와 숨긴(종료된) 프로젝트를 펼칠 때 새로 생긴 줄이 하나씩 차례로
   const tbody = useRef<HTMLTableSectionElement>(null)
@@ -43,10 +54,40 @@ export default function ProjectsPage() {
     staggerIn(prev ? rows.filter((r) => !prev.has(r.dataset.id ?? '')) : rows)
   }, [ids])
 
-  function setStatus(p: Project, status: Project['status']) {
-    update((db) => ({ ...db, projects: db.projects.map((x) => (x.id === p.id ? { ...x, status } : x)) }))
-    toast(status === 'closed' ? `'${p.name}'을 종료했어요. 지난 보고에는 그대로 남아요` : `'${p.name}'을 다시 진행 중으로 바꿨어요`)
+  /** 진행 중↔종료 — 서버에 저장하고, 실패하면 던져 토글이 원래 상태로 돌아가게 한다. 종료로 바꾸면 되돌리기 스낵바를 남긴다 */
+  async function setStatus(p: Project, status: Project['status']) {
+    try {
+      await setProjectStatus(p.id, status)
+    } catch (e) {
+      toast(errorText(e), 'bad')
+      throw e
+    }
+    setLingering((s0) => new Set(s0).add(p.id))
+    window.setTimeout(
+      () =>
+        setLingering((s0) => {
+          const n = new Set(s0)
+          n.delete(p.id)
+          return n
+        }),
+      1900,
+    )
+    if (status === 'active') toast(`'${p.name}'을 다시 진행 중으로 바꿨어요`)
+    else
+      snack(`'${p.name}'을 종료했어요. 지난 보고에는 그대로 남아요`, {
+        actionLabel: '되돌리기',
+        onAction: async () => {
+          try {
+            await setProjectStatus(p.id, 'active')
+            toast(`'${p.name}'을 다시 진행 중으로 바꿨어요`)
+          } catch (e) {
+            toast(errorText(e), 'bad')
+          }
+        },
+      })
   }
+
+  const edit = (el: Element, p: Project) => open(el, { ...p })
 
   return (
     <div className="page">
@@ -62,7 +103,18 @@ export default function ProjectsPage() {
             진행 중만 보기
           </label>
           {canEdit && (
-            <button className="btn btn-main" onClick={(e) => open(e.currentTarget, { client: '', name: '', shortName: '', orgId: teams.find((t) => t.type === 'team')?.id ?? '', startDate: '', endDate: null, status: 'active' })}>
+            <button
+              className="btn btn-mint"
+              onClick={(e) => {
+                setOrigin(originOf(e.currentTarget))
+                setImporting(true)
+              }}
+            >
+              CSV로 추가
+            </button>
+          )}
+          {canEdit && (
+            <button className="btn btn-main" onClick={(e) => open(e.currentTarget, newProjectDraft(db))}>
               프로젝트 추가
             </button>
           )}
@@ -89,13 +141,29 @@ export default function ProjectsPage() {
                 <th>약칭</th>
                 <th>담당</th>
                 <th>기간</th>
-                <th>상태</th>
-                {canEdit && <th aria-label="관리" />}
+                <th className="c-state">상태</th>
               </tr>
             </thead>
             <tbody ref={tbody}>
               {list.map((p) => (
-                <tr key={p.id} data-id={p.id} className={p.status === 'closed' ? 'dim' : undefined}>
+                <tr
+                  key={p.id}
+                  data-id={p.id}
+                  className={`${canEdit && !p.isCommon ? 'row-link' : ''}${p.status === 'closed' ? ' dim' : ''}`.trim() || undefined}
+                  tabIndex={canEdit && !p.isCommon ? 0 : undefined}
+                  aria-label={canEdit && !p.isCommon ? `${p.name} 수정` : undefined}
+                  onClick={canEdit && !p.isCommon ? (e) => edit(e.currentTarget, p) : undefined}
+                  onKeyDown={
+                    canEdit && !p.isCommon
+                      ? (e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            edit(e.currentTarget, p)
+                          }
+                        }
+                      : undefined
+                  }
+                >
                   <td>{p.client || '-'}</td>
                   <td className="strong">
                     <ProjectName id={p.id} text={p.name} />
@@ -103,134 +171,39 @@ export default function ProjectsPage() {
                   </td>
                   <td>{p.shortName || '-'}</td>
                   <td>{orgName(db, p.orgId)}</td>
-                  <td className="nowrap">{p.isCommon ? '-' : `${p.startDate || '?'} ~ ${p.endDate ?? ''}`}</td>
-                  <td>
-                    <span className={p.status === 'active' ? 'chip chip-ok' : 'chip'}>{p.status === 'active' ? '진행 중' : '종료'}</span>
+                  <td className="nowrap">{p.startDate || p.endDate ? `${p.startDate || '?'} ~ ${p.endDate ?? ''}` : '/'}</td>
+                  <td className="c-state">
+                    {/* 상태는 이 토글 한 곳에서만 바꾼다. 고칠 수 없는 사람과 고정 항목에게는 상태 글자만 보인다 */}
+                    {canEdit && !p.isCommon ? (
+                      <ActiveToggle active={p.status === 'active'} labels={STATUS} aria-label={p.name} onSet={(next) => setStatus(p, next ? 'active' : 'closed')} />
+                    ) : (
+                      <span className={p.status === 'active' ? 'chip chip-ok' : 'chip'}>{p.status === 'active' ? '진행 중' : '종료'}</span>
+                    )}
                   </td>
-                  {canEdit && (
-                    <td>
-                      {!p.isCommon && (
-                        <div className="row end">
-                          <button
-                            className="btn btn-sub2 btn-sm"
-                            onClick={(e) => open(e.currentTarget, { ...p })}
-                          >
-                            수정
-                          </button>
-                          <button className={`btn btn-sm ${p.status === 'active' ? 'btn-danger' : 'btn-sub'}`} onClick={() => setStatus(p, p.status === 'active' ? 'closed' : 'active')}>
-                            {p.status === 'active' ? '종료' : '다시 진행'}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         </div>
-        {!canEdit && <p className="pane-foot faint small">목록에 없는 프로젝트는 팀장에게 추가를 요청해 주세요</p>}
       </section>
       </div>
 
+      {importing && <ProjectImportDialog origin={origin} onClose={() => setImporting(false)} />}
       {draft && (
         <ProjectDialog
           draft={draft}
           origin={origin}
           onClose={() => setDraft(null)}
-          onSave={(d) => {
-            const name = d.name.trim()
-            const key = (c: string, n: string) => `${c}|${n}`.replace(/\s/g, '')
-            const dup = db.projects.find((p) => p.id !== d.id && key(p.client, p.name) === key(d.client, name))
-            if (dup) return dup.status === 'closed' ? `'${dup.name}'은 종료된 프로젝트로 이미 있어요. 목록에서 다시 진행으로 바꿔 주세요` : `'${dup.name}'이 이미 있어요`
-            update((db) => {
-              const next: Project = { ...d, id: d.id ?? uid('p'), client: d.client.trim(), name, shortName: d.shortName.trim(), isCommon: false }
-              return { ...db, projects: d.id ? db.projects.map((p) => (p.id === d.id ? next : p)) : [...db.projects, next] }
-            })
-            toast(d.id ? '프로젝트를 수정했어요. 지난 보고에도 바뀐 이름으로 보여요' : `'${name}'을 추가했어요`)
+          onSave={async (d) => {
+            const r = await saveProjectDraft(db, saveProject, d)
+            if ('problem' in r) return r.problem
+            toast(d.id ? '프로젝트를 수정했어요. 지난 보고에도 바뀐 이름으로 보여요' : `'${d.name.trim()}'을 추가했어요`)
             setDraft(null)
             return null
           }}
         />
       )}
     </div>
-  )
-}
-
-function ProjectDialog({ draft, origin, onClose, onSave }: { draft: Draft; origin: Origin; onClose: () => void; onSave: (d: Draft) => string | null }) {
-  const { db } = useStore()
-  const toast = useToast()
-  const [d, setD] = useState(draft)
-  // 비운 필수 칸·잘못된 칸 — 그 칸만 강조하고 토스트로 알린다. 입력을 시작하면 강조가 서서히 빠진다
-  type Key = 'name' | 'orgId' | 'endDate'
-  const [bad, setBad] = useState<Set<Key>>(new Set())
-  const [was, setWas] = useState<Set<Key>>(new Set())
-  const flag = (k: Key, msg: string) => {
-    setBad(new Set([k]))
-    setWas((w) => new Set(w).add(k))
-    toast(msg, 'bad')
-    revealInvalid()
-  }
-  const clear = (k: Key) => setBad((b) => (b.has(k) ? new Set([...b].filter((x) => x !== k)) : b))
-  const cls = (k: Key) => invalidCls(bad.has(k), was.has(k))
-  const submit = () => {
-    if (!d.name.trim()) return flag('name', '사업명을 입력해 주세요')
-    if (!d.orgId) return flag('orgId', '담당 조직을 선택해 주세요')
-    if (d.endDate && d.startDate && d.endDate < d.startDate) return flag('endDate', '종료일을 시작일 뒤로 골라 주세요')
-    const dup = onSave(d)
-    if (dup) flag('name', dup)
-  }
-
-  return (
-    <Modal
-      title={d.id ? '프로젝트 수정' : '프로젝트 추가'}
-      origin={origin}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn btn-sub2" onClick={onClose}>
-            취소
-          </button>
-          <button className="btn btn-main" onClick={submit}>
-            {d.id ? '저장' : '추가'}
-          </button>
-        </>
-      }
-    >
-        <label className="field">
-          <span className="field-label">발주처</span>
-          <input className="input" autoFocus value={d.client} placeholder="예: 한빛물류공사 (사내 과제는 '사내')" onChange={(e) => setD({ ...d, client: e.target.value })} />
-        </label>
-        <label className="field">
-          <span className="field-label">사업명</span>
-          <input className={`input${cls('name')}`} value={d.name} placeholder="예: 스마트물류 관제 플랫폼 구축" onChange={(e) => (setD({ ...d, name: e.target.value }), clear('name'))} />
-        </label>
-        <label className="field">
-          <span className="field-label">약칭 (선택)</span>
-          <input className="input" value={d.shortName} placeholder="예: 물류관제" onChange={(e) => setD({ ...d, shortName: e.target.value })} />
-        </label>
-        <label className="field">
-          <span className="field-label">담당 조직</span>
-          <Select
-            aria-label="담당 조직"
-            className={cls('orgId')}
-            value={d.orgId}
-            placeholder="조직 선택"
-            options={db.orgs.map((o) => ({ value: o.id, label: o.name }))}
-            onChange={(v) => (setD({ ...d, orgId: v }), clear('orgId'))}
-          />
-        </label>
-        <div className="two-col">
-          <label className="field">
-            <span className="field-label">시작일</span>
-            <input className="input" type="date" value={d.startDate} onChange={(e) => (setD({ ...d, startDate: e.target.value }), clear('endDate'))} />
-          </label>
-          <label className="field">
-            <span className="field-label">종료일 (선택)</span>
-            <input className={`input${cls('endDate')}`} type="date" value={d.endDate ?? ''} onChange={(e) => (setD({ ...d, endDate: e.target.value || null }), clear('endDate'))} />
-          </label>
-        </div>
-    </Modal>
   )
 }

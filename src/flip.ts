@@ -25,7 +25,7 @@ export function playFlip(root: ParentNode = document) {
     const a = before.get(el.dataset.flip!)
     const b = el.getBoundingClientRect()
     if (!a) {
-      el.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE })
+      el.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE })
       return
     }
     if ('flipSize' in el.dataset) {
